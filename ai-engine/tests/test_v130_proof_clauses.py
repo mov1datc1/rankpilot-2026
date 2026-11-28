@@ -104,17 +104,64 @@ class PlanAndWriters(unittest.TestCase):
         own = next(m for m in bio['package']['matters'] if m['id'] == mid)
         self.assertEqual(own['proof_clause'], CLAUSE)
         self.assertFalse(set(es.NARRATIVE_KEYS) & set(own))
-        self.assertEqual(bio['proof_clauses'], {mid: CLAUSE})
-        self.assertNotIn(mid, bio['mandate_results'])
+        # The plan's own clause is kept; the mandates it left out were completed by one small call.
+        self.assertEqual(bio['proof_clauses'][mid], CLAUSE)
+        self.assertEqual([name for name, _ in calls].count('ProofCompletion'), 1)
+        completion = next(p for name, p in calls if name == 'ProofCompletion')
+        self.assertNotIn(mid, {v['matter_id'] for v in completion['missing'].values()})
+        self.assertEqual(set(bio['proof_clauses']) - {mid}, {v['matter_id'] for v in completion['missing'].values()})
+        self.assertFalse(bio['mandate_results'])
         original = next(m for m in state['package']['matters'] if m['id'] == mid)
         self.assertTrue(any(k in original for k in ('summary', 'rawNotes', 'source_excerpt')))  # the case itself keeps it
         institutional = next(p for name, p in calls if name == 'InstitutionalProse')
         self.assertEqual(v['candidates'][0]['recommendation'], 'present')
         self.assertEqual(institutional['proof_clauses'][v['candidates'][0]['name']][0]['proof_clause'], CLAUSE)
 
+    def test_a_failed_completion_never_stops_the_case_and_is_not_bought_twice(self):
+        from core.editorial_construction import advance
+        from test_editorial_construction import ConstructionTests
+        case = ConstructionTests(); state, v = case.fixture(); calls = []
+        v = copy.deepcopy(v); mid = v['candidates'][0]['supporting_matters'][0]['matter_id']
+        v['candidates'][0]['supporting_matters'][0]['proof_clause'] = CLAUSE
+        inner = case.provider(v, calls)
+        def invoke(st, role, schema, instruction, payload):
+            value, trace = inner(st, role, schema, instruction, payload)
+            return ({'proofs': [{'key': 'P99', 'proof_clause': 'x'}]} if schema.__name__ == 'ProofCompletion' else value), trace
+        result = advance(state, invoke)
+        self.assertTrue(result['development_validated'], result['errors'])
+        self.assertEqual([name for name, _ in calls].count('ProofCompletion'), 1)
+        bio = next(p for name, p in calls if name == 'OwnedBiography')
+        self.assertEqual(bio['proof_clauses'], {mid: CLAUSE})  # the rest reach B9 with their full record
+
+    def test_completion_targets_only_named_mandates_and_drops_unusable_answers(self):
+        package = {'matters': [{'id': 'm1', 'leadPartner': 'Ana Ruiz Soto'}, {'id': 'm2', 'teamMembers': 'Ana Ruiz Soto, Bruno Lima'},
+                               {'id': 'm3', 'leadPartner': 'Carla Vega'}, {'id': 'm4', 'leadPartner': 'Ana Ruiz Soto'}]}
+        strategy = {'matters': [{'matter_id': 'm1', 'disposition': 'core'}, {'matter_id': 'm2', 'disposition': 'reserve'},
+                                {'matter_id': 'm3', 'disposition': 'core'}, {'matter_id': 'm4', 'disposition': 'excluded'}]}
+        candidates = [{'name': 'Bruno Lima', 'recommendation': 'develop', 'supporting_matters': []},
+                      {'name': 'Ana Ruiz Soto', 'recommendation': 'present', 'supporting_matters': [{'matter_id': 'm1', 'proof_clause': CLAUSE}]}]
+        missing = es.missing_proofs(package, strategy, candidates)
+        self.assertEqual([(v['lawyer'], v['matter_id'], v['role']) for v in missing.values()],
+                         [('Ana Ruiz Soto', 'm2', 'named in the record, not as lead'), ('Bruno Lima', 'm2', 'named in the record, not as lead')])
+        done = es.completed_proofs(missing, [{'key': 'P01', 'proof_clause': 'was part of the team that obtained the permits'},
+                                             {'key': 'P02', 'proof_clause': ' '.join(['w'] * 40)}, {'key': 'P77', 'proof_clause': 'x'}])
+        self.assertEqual(done, {'Ana Ruiz Soto': {'m2': 'was part of the team that obtained the permits'}})
+        self.assertEqual(es.missing_proofs(package, strategy, candidates, done), {'P01': missing['P02']})
+
+    def test_a_b9_at_argument_length_is_developed(self):
+        from core.biography_depth import settle_depth
+        limited = {'decision': 'source_limited', 'source_limitation': 'Thin.', 'information_to_add': 'More.'}
+        long_bio = {'submission_bio': ' '.join(['word'] * 215), 'biography_depth': limited}
+        settled, changed = settle_depth(long_bio)
+        self.assertTrue(changed)
+        self.assertEqual(settled['biography_depth'], {'decision': 'developed', 'source_limitation': '', 'information_to_add': ''})
+        short_bio = {'submission_bio': ' '.join(['word'] * 125), 'biography_depth': limited}
+        self.assertEqual(settle_depth(short_bio), (short_bio, False))
+
     def test_without_a_clause_b9_reads_the_complete_record_as_before(self):
         state, v, calls, result, mid = self._run('')
         self.assertTrue(result['development_validated'], result['errors'])
+        self.assertNotIn('ProofCompletion', [name for name, _ in calls])  # a pre-v1.0.130 plan is not completed
         bio = next(p for name, p in calls if name == 'OwnedBiography')
         self.assertNotIn('proof_clauses', bio)
         original = next(m for m in state['package']['matters'] if m['id'] == mid)

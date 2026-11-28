@@ -101,22 +101,27 @@ PROOF_LIMIT = 35  # longer than this is a narration, not a proof: the record is 
 
 PROOF_CLAUSES = f'''PROOF CLAUSES: for every lawyer, give each supporting_matters entry a
 proof_clause: ONE clause of at most {PROOF_WORDS} words, in English, with this lawyer's own
-contribution to that mandate and its result or exact current stage (for example "led the
-constitutional challenge that preserved the client's non-financial services" or "co-leads
-the defence, now awaiting the court's ruling"). It names no client and no confidential
-figure, and it never re-tells the matter's legal problem, procedure or team: B9 and C2 cite
-the mandate through this clause, and section D/E tells the matter. A lawyer who is only a
-team member gets a clause stating that participation ("was part of the team that ..."),
-never a leadership role. Every selected mandate whose record names the lawyer, as lead or
-as team member, has its supporting_matters entry with the actual role and its clause, so
-that B9 cites each of their mandates through a clause.'''
+contribution to that mandate, the legal mechanism in a few words (what was challenged,
+obtained, defended or advised on) and its result or exact current stage (for example "led
+the constitutional challenge to the regulator's tariff interpretation that preserved the
+client's non-financial services" or "co-leads the defence of the tax assessment, now
+awaiting the court's ruling"). A generic clause ("leads an ongoing regulatory mandate") proves
+nothing. It names no client and no confidential figure, and it never re-tells the matter's
+procedure or team: B9 and C2 cite the mandate through this clause, and section D/E tells
+the matter. A lawyer who is only a team member gets a clause stating that participation
+("was part of the team that ..."), never a leadership role. Every mandate (core or reserve)
+whose record names the lawyer, as lead or as team member, has its supporting_matters entry
+with the actual role and its clause, so that B9 cites each of their mandates through a
+clause.'''
 
 PROOF_B9 = '''PROOF CLAUSES: proof_clauses gives, per mandate of this lawyer, the shared
 plan's decided proof: their own contribution and its result or current stage. Those
 mandate records reach you without their narrative on purpose, because section D/E tells
 the matter. In B9 each such mandate appears once, as that proof inside a sentence about
-this lawyer (rephrase it to fit; add the client's name only when privacy_register
-publishes it); never add its legal problem, procedure, team or other facts. Read a
+this lawyer (rephrase it to fit, never a lead-in that announces the clause and then repeats
+it; add the client's name only when privacy_register publishes it); never add its
+procedure, team or other facts. Group a lawyer's team participations in one or two
+sentences by type of work, never one sentence per mandate. Read a
 complete record only for a mandate without a proof clause, and use it the same way: one
 clause with this lawyer's contribution and its result. The body of
 B9 is the individual argument (role, judgement, autonomy, client trust); the proofs
@@ -410,10 +415,11 @@ def section_faults(package, value, matters=None):
 
 # ---- Proof clauses: the plan decides, B9 and C2 cite (v1.0.130) ---------------
 
-def proof_clauses(candidate, eligible=None):
-    """matter_id -> this lawyer's proof clause from the shared plan, when it is a usable
-    clause. A missing, overlong or foreign clause is skipped: that mandate reaches B9 with
-    its full record, as before, so a weak plan never blocks the case."""
+def proof_clauses(candidate, eligible=None, completed=None):
+    """matter_id -> this lawyer's proof clause from the shared plan (or from the proof
+    completion unit), when it is a usable clause. A missing, overlong or foreign clause is
+    skipped: that mandate reaches B9 with its full record, as before, so a weak plan never
+    blocks the case."""
     result = {}
     for support in (candidate or {}).get('supporting_matters') or []:
         clause = ' '.join(str(support.get('proof_clause') or '').split())
@@ -422,6 +428,53 @@ def proof_clauses(candidate, eligible=None):
                 or (eligible is not None and matter_id not in eligible)):
             continue
         result[matter_id] = clause
+    for matter_id, clause in (completed or {}).items():
+        if matter_id not in result and (eligible is None or matter_id in eligible):
+            result[matter_id] = clause
+    return result
+
+
+PROOF_COMPLETION_MAX = 40
+PROOF_COMPLETION = '''Write ONLY the proof clauses listed in missing: one per key, for that
+lawyer and that mandate, read from its complete record. role says whether the record names
+the lawyer as lead; otherwise state their participation, never leadership. The shared plan
+and every other unit are read-only.'''
+
+
+def _named_in(name, text):
+    target = identity(name)
+    return bool(target and re.search(r'(?<!\w)' + re.escape(target) + r'(?!\w)', identity(text)))
+
+
+def missing_proofs(package, strategy, candidates, completed=None):
+    """key -> lawyer and mandate the plan left without a proof clause: every eligible
+    mandate whose record names the lawyer (the plan once skipped a core mandate a presented
+    lawyer leads, and B9 re-told it). At most PROOF_COMPLETION_MAX, presented lawyers first."""
+    from core.editorial_case import support_ids
+    from core.role_evidence import matter_names_person
+    eligible = support_ids(package, strategy)
+    ordered = sorted(candidates or [], key=lambda c: c.get('recommendation') != 'present')
+    result = {}
+    for candidate in ordered:
+        have = set(proof_clauses(candidate, completed=(completed or {}).get(candidate['name'])))
+        for matter in package.get('matters', []):
+            if matter['id'] in eligible and matter['id'] not in have and matter_names_person(candidate['name'], matter):
+                if len(result) >= PROOF_COMPLETION_MAX:
+                    return result
+                lead = _named_in(candidate['name'], matter.get('leadPartner') or matter.get('lead_partner') or '')
+                result[f'P{len(result) + 1:02d}'] = {'lawyer': candidate['name'], 'matter_id': matter['id'],
+                                                     'role': 'lead' if lead else 'named in the record, not as lead'}
+    return result
+
+
+def completed_proofs(missing, proofs):
+    """lawyer -> {matter_id: clause} from the completion unit's answer; unusable entries dropped."""
+    result = {}
+    for item in proofs or []:
+        spec = (missing or {}).get(item.get('key'))
+        clause = ' '.join(str(item.get('proof_clause') or '').split())
+        if spec and clause and len(clause.split()) <= PROOF_LIMIT:
+            result.setdefault(spec['lawyer'], {})[spec['matter_id']] = clause
     return result
 
 
@@ -451,13 +504,13 @@ def keep_proofs(value, current):
     return result
 
 
-def presented_proofs(candidates):
+def presented_proofs(candidates, completed=None):
     """For C2: each presented lawyer's proof clauses, in the plan's order."""
     result = {}
     for candidate in candidates or []:
         if candidate.get('recommendation') != 'present':
             continue
-        clauses = proof_clauses(candidate)
+        clauses = proof_clauses(candidate, completed=(completed or {}).get(candidate['name']))
         if clauses:
             result[candidate['name']] = [{'matter_id': k, 'proof_clause': v} for k, v in clauses.items()]
     return result

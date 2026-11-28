@@ -44,6 +44,17 @@ def biography_depth_errors(package, proposal, index):
     return []
 
 
+def settle_depth(candidate):
+    """v1.0.130: a B9 that already reaches the argument length is developed, the rule
+    biography_depth_errors applies. A leftover source_limited label (the v1.0.130 probe:
+    215 words, labelled limited) is cleared in code instead of paying a repair."""
+    depth = candidate.get('biography_depth')
+    words = len(str(candidate.get('submission_bio') or '').split())
+    if isinstance(depth, dict) and depth.get('decision') == 'source_limited' and B9_ARGUMENT_WORDS <= words <= 1000:
+        return {**candidate, 'biography_depth': {**depth, 'decision': 'developed', 'source_limitation': '', 'information_to_add': ''}}, True
+    return candidate, False
+
+
 def depth_recovery_obligation(proposal, index):
     """Supply measured progress, never ask the model to estimate its word count."""
     candidate = proposal['candidates'][index]

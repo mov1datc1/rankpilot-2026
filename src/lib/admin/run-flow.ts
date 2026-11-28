@@ -92,7 +92,7 @@ export function blockOf(call: any, stage: string): string {
   if (role === 'selection_reviewer') return 'selection_reviewer';
   if (role === 'development') {
     const kind = String(call?.construction_unit?.kind || call?.rag_unit || '');
-    if (kind === 'plan' || kind === 'plan_comparisons') return 'plan';
+    if (kind === 'plan' || kind === 'plan_comparisons' || kind === 'proofs') return 'plan';
     if (kind === 'matters' || kind === 'bio' || kind === 'institutional') return kind;
     return 'construction';
   }
@@ -198,12 +198,12 @@ function attachReports(blocks: Record<string, FlowBlock>, data: any, job: any) {
   const corrections = Object.entries(build.unit_corrections || {});
   for (const [unit, times] of corrections) {
     let kind = ''; try { kind = JSON.parse(unit)?.kind || ''; } catch { kind = ''; }
-    const id = kind === 'plan_comparisons' ? 'plan' : ['plan', 'matters', 'bio', 'institutional'].includes(kind) ? kind : 'construction';
+    const id = kind === 'plan_comparisons' || kind === 'proofs' ? 'plan' : ['plan', 'matters', 'bio', 'institutional'].includes(kind) ? kind : 'construction';
     addItems(blocks[id], 'exited', [{ label: 'Autocorrección de la unidad', detail: `${unit} · ${times} vez/veces`, tone: 'warn' }]);
   }
   for (const rejected of list(build.rejected_responses)) {
     const kind = String(rejected?.unit?.kind || '');
-    const id = kind === 'plan_comparisons' ? 'plan' : ['plan', 'matters', 'bio', 'institutional'].includes(kind) ? kind : 'construction';
+    const id = kind === 'plan_comparisons' || kind === 'proofs' ? 'plan' : ['plan', 'matters', 'bio', 'institutional'].includes(kind) ? kind : 'construction';
     addItems(blocks[id], 'exited', [{ label: 'Respuesta rechazada por el contrato', detail: text(rejected?.error, 900), tone: 'bad' }]);
   }
   const observe = (id: string, label: string, values: any[], tone: Tone = 'warn') =>

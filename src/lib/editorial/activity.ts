@@ -24,7 +24,7 @@ export function stageMetrics(ledger:any[]|undefined):StageMetric[] {
   return [...byStage.values()].map(m=>({...m,minutes:Math.round(m.minutes*10)/10}));
 }
 
-const KIND_LABEL:Record<string,string> = {plan:'Plan común',plan_comparisons:'Comparaciones de reservas',matters:'Asuntos',bio:'Biografías B9',institutional:'B10 y C2'};
+const KIND_LABEL:Record<string,string> = {plan:'Plan común',plan_comparisons:'Comparaciones de reservas',proofs:'Cláusulas de prueba',matters:'Asuntos',bio:'Biografías B9',institutional:'B10 y C2'};
 
 function count(units:any[]|undefined,kind:string) {return (units || []).filter((u:any)=>u?.kind===kind).length;}
 

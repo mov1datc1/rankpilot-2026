@@ -11,12 +11,16 @@ The rubric kept B9, complementarity and C2 function at 2/5. The cause was the in
 - **B9 receives the clause, not the narrative.** A mandate with a usable clause reaches the B9 writer as its identity, roles, stage, value and restrictions plus the clause, without its narrative fields. Its decisive passages are no longer sent either. The writer is told to cite it once, as that proof, inside a sentence about the lawyer. A missing or overlong clause (over 35 words) falls back to the full record, as before, so a weak plan never stops the case.
 - **C2 receives the presented lawyers' clauses** and cites their mandates through them when it argues for a lawyer.
 - **Clauses are shared decisions.** A repair writes prose, never the plan: a repaired candidate keeps the plan's clauses, cannot add one, and is not rejected for omitting one. An entry without a clause serialises exactly as before.
+- **Fixes from the first paid probe of 1.0.130** (0.895 USD; the B9s no longer re-told the matters and passed the narration checks):
+  - The plan skipped two reserve mandates of a presented lawyer, and B9 narrated them from their full records. One small call (`proofs`, about 0.015 USD) now completes the clauses the plan left out: every eligible mandate whose record names the lawyer. Presented lawyers come first, with at most 40 clauses. It runs only for a plan that wrote clauses, so a plan saved before 1.0.130 continues as before. A failed completion is never re-bought and never stops the case.
+  - Clauses were generic ("leads the ongoing regulatory and permitting mandate"), and B9 pasted them after a lead-in that announced them. The clause now carries the legal mechanism in a few words. B9 rephrases it without a lead-in and groups team participations in one or two sentences.
+  - A 215-word B9 labelled "source limited" failed the depth gate, which would have triggered a paid repair. A B9 at the argument length (200 words) is now settled as developed in code, the rule the gate applies.
 - **Cost.** On the saved Public Law run, the B9 writers would read about 9,000 input tokens of mandate records instead of about 51,500, roughly 0.08 USD less per case before self-corrections. The plan writes a few hundred more tokens.
 
 Validation:
-- Python 1,220 tests OK (new `test_v130_proof_clauses.py`).
+- Python 1,223 tests OK (new `test_v130_proof_clauses.py`).
 - Third paid pass of 1.0.129 (0.335 USD, before this change): rubric 29/40. One presented B9 met the 45-word limit but re-told the matters in subordinate clauses; the other was unchanged after its self-correction.
-- 1.0.130 itself is not yet paid-validated.
+- First paid probe of 1.0.130 (0.895 USD; rubric not run within the 1 USD cap): no B9 re-tells a matter (narration and overlap checks clean; longest sentences 29 and 32 words). Its three defects are fixed above; the fixes are not yet paid-validated.
 
 ## 1.0.129: every section proves with mandates in a clause; the original C2 argument is kept
 

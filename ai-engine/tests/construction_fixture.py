@@ -14,6 +14,10 @@ def project(schema, value):
     return result
 
 def answer(schema, payload, proposal):
+    if schema.__name__=='ProofCompletion':
+        # v1.0.130: one clause per missing lawyer/mandate, stated as the record allows.
+        return {'proofs':[{'key':k,'proof_clause':('led the mandate to its documented stage' if v['role']=='lead'
+                           else 'was part of the team on the mandate')} for k,v in payload['missing'].items()]}
     if schema.__name__=='OwnedBiography':
         name=payload['shared_decision']['name']
         candidate=copy.deepcopy(next(c for c in proposal['candidates'] if c['name']==name))
