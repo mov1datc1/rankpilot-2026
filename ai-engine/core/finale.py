@@ -16,9 +16,11 @@ decided and written:
 - Profiles of lawyers not presented: one batched call, short factual profiles.
 - C2: the coverage argument, written after B10 and the B9s, which it receives as
   text already said.
-- One editorial check of all of them against the owner's criteria and the
-  supplied facts; at most one rewrite of a section that fails it.
-Facts can only come from the inputs; privacy is checked in code before the check.
+- Code postconditions (confidential names and figures, a B9 that narrates its own
+  argument, a C2 that asks for a band or a movement); at most one rewrite of a
+  section that fails them. A model check was tried and removed: it failed sound
+  sections and its rewrites erased legal substance.
+Facts can only come from the inputs.
 """
 import copy
 import re
@@ -26,7 +28,7 @@ from typing import List
 
 from pydantic import BaseModel, Field
 
-VERSION = 'finale-v1'
+VERSION = 'finale-v3'
 PRESENTED_PROOFS = 3
 TEAM_PROOFS = 2
 B9_WORDS = (150, 350)
@@ -51,9 +53,13 @@ matter, and B10 (supplied as already_said) already presents the practice.
 
 1. Open with who the lawyer is in this practice: current role, confirmed headship, and
    the kind of problem clients bring to them.
-2. Make the individual case in two or three points drawn from their profile and the
-   shared decision: their judgement, autonomy, the trust clients and authorities place
-   in them, the legal sophistication of their own work, how they lead a team.
+2. Make the individual case in two or three points drawn from their profile, the firm's
+   own description of them (firm_describes) and the shared decision: their judgement,
+   autonomy, the trust clients and authorities place in them, the legal sophistication of
+   their own work, how they lead a team. SHOW each point through what the lawyer does;
+   never narrate the argument or the evidence ("his individual case rests on", "his case
+   for recognition", "evidences", "this role places him", "sole-lead responsibility"),
+   and never use a lead or co-lead label as the argument itself.
 3. Prove each point with one of the supplied proofs, in a single clause inside a
    sentence about the person (what they did and the result or current stage). Use at
    most three proofs; never a sentence or paragraph that tells a matter, never a list
@@ -88,29 +94,16 @@ their proofs. C2 answers: what should the researcher reconsider, and why?
     original_c2 argues from people (a leadership structure, autonomy, client reliance),
     that argument stays, one lawyer at a time.
 (c) Support it with evidence chosen for that point only: a mandate in a clause, never
-    a summary of a matter, and preferably a proof B10 and the B9s did not use.
+    a summary of a matter. The same mandates as B10 or B9 may be used, but for the point
+    C2 makes, never with their sentences. When original_c2 makes a substantive argument,
+    that argument is the backbone of C2: keep its thesis and its people, and do not
+    replace it with a different or minor matter.
 (d) Conclude once, at the end, as the consequence of the evidence; a presented
     lawyer's category only as stated in decisions. Never a petition ("seeks",
-    "requests", "should be ranked"), never a band to reach.
+    "requests", "should be ranked"), never a band to reach or a movement ("move up",
+    "a higher band", "promotion"), not even in the closing sentence.
 Usually 250 to 450 words; at most 1,000. Return the one-sentence reconsideration point
 in reconsideration (internal).'''
-
-CHECK_TASK = '''You are a senior legal-directory editor. Check each supplied section against
-the criteria below and against its own supplied input. Fail a section only for a
-concrete, material defect, quoting the passage; wording preferences pass.
-- B9 of a presented lawyer: an individual argument (role, judgement, autonomy, client
-  trust, legal sophistication), proportionate, with at most three mandates as proof in a
-  clause; fails if it re-tells a matter, lists mandates, repeats B10, or asserts a fact,
-  role or result its input does not contain.
-- B9 of a lawyer not presented: short and factual; fails if it argues for recognition or
-  asserts an unsupported fact.
-- C2: starts from the coverage, states what deserves reconsideration and why, concludes
-  once without a petition; fails if it presents the practice again, repeats B10 or B9
-  sentences, or asserts an unsupported fact.
-- Every public section: fails if a confidential client is identifiable (a named brand,
-  counterparty, programme or transaction detail next to "a confidential client").
-For each failed section give the exact correction in one or two sentences.'''
-
 
 class FinaleBio(BaseModel):
     argument: str = Field(description='Internal: one sentence, the individual case this B9 makes.')
@@ -130,16 +123,6 @@ class TeamProfiles(BaseModel):
 class FinaleC2(BaseModel):
     reconsideration: str = Field(description='Internal: one sentence, what the researcher should reconsider.')
     c2: str
-
-
-class SectionCheck(BaseModel):
-    section: str = Field(description='B9:<lawyer name> or C2.')
-    passed: bool
-    defect: str = Field(description='Empty when passed; otherwise the quoted passage and the exact correction.')
-
-
-class FinaleCheck(BaseModel):
-    sections: List[SectionCheck]
 
 
 def words(text):
@@ -228,9 +211,21 @@ def _decision(candidate):
     return {k: candidate.get(k) for k in ('recommendation', 'suggested_ranking', 'why_candidate', 'category_rationale', 'current_ranking') if candidate.get(k)}
 
 
+def firm_describes(package, name):
+    """The firm's own sentences about this lawyer in its original B10 and C2."""
+    surname = name.split()[-1] if name.split() else name
+    found = []
+    for key in ('b10_source', 'c2_source'):
+        for sentence in re.split(r'(?<=[.!?])\s+', str(package.get(key) or '')):
+            if re.search(r'\b' + re.escape(surname) + r'\b', sentence) and sentence not in found:
+                found.append(sentence.strip())
+    return found[:8]
+
+
 def bio_input(package, development, candidate):
     proofs = proofs_for(package, development, candidate, PRESENTED_PROOFS)
-    return {'lawyer': _profile(package, candidate['name']), 'department_heads': _heads(package),
+    return {'lawyer': _profile(package, candidate['name']), 'firm_describes': firm_describes(package, candidate['name']),
+            'department_heads': _heads(package),
             'practice_area': package.get('practice_area'), 'firm': package.get('firm_name'),
             'decision': _decision(candidate), 'proofs': proofs,
             'already_said': {'b10': development.get('b10', ''),
@@ -265,6 +260,11 @@ def c2_input(package, development, bios):
             'already_said': {'b10': development.get('b10', ''), 'b9': bios}}
 
 
+NARRATED = re.compile(r"\b(?:(?:his|her|their) (?:individual )?case(?: for recognition)? rests on|case for recognition|"
+                      r"evidenc(?:es|ing) (?:his|her|their)|this role places (?:him|her|them)|sole-lead responsibility)\b", re.I)
+MOVEMENT = re.compile(r"\b(?:mov(?:e|ing) up|higher band|up one band|one band or tier|promot\w+|upgrad\w+)\b", re.I)
+
+
 def code_findings(package, strategy, development):
     """Code postconditions, exact and free: confidential names and figures in every B9 and
     in C2, and a C2 that asks for a ranking."""
@@ -273,11 +273,17 @@ def code_findings(package, strategy, development):
     found = {}
     for candidate in development.get('candidates', []):
         faults = privacy_faults(package, strategy, {**candidate, 'profile_coverage': []})
+        narrated = NARRATED.findall(candidate.get('submission_bio', '')) if candidate.get('recommendation') == 'present' else []
+        if narrated:
+            faults.append('B9 narrates its own argument ("' + '", "'.join(narrated[:3]) + '"): show what the lawyer does instead.')
         if faults:
             found[f'B9:{candidate["name"]}'] = faults
     c2 = [f for f in public_privacy_findings(package, strategy, development) if f['path'] == 'c2']
     c2 = ['PRIVACY: C2 prints figures of confidential mandate ' + f['matter_id'] + '; state the scale qualitatively and no size for a confidential amount.' for f in c2]
     c2 += aspiration_faults(package, {'c2': development.get('c2', '')})
+    moves = MOVEMENT.findall(development.get('c2', ''))
+    if moves:
+        c2.append('C2 asks for a movement in the ranking ("' + '", "'.join(moves[:3]) + '"): conclude on the standing the evidence shows, never a band to reach.')
     if c2:
         found['C2'] = c2
     return found
@@ -295,12 +301,10 @@ def build(state, invoke):
     candidates = development.get('candidates', [])
     presented = [i for i, c in enumerate(candidates) if c.get('recommendation') == 'present']
     team = [i for i, c in enumerate(candidates) if c.get('recommendation') != 'present']
-    report = {'version': VERSION, 'calls': [], 'rewrites': [], 'code_findings': {}, 'check': None}
-    inputs = {}
+    report = {'version': VERSION, 'calls': [], 'rewrites': [], 'code_findings': {}}
     withheld = masks(package)
     for i in presented:
         payload = mask(bio_input(package, development, candidates[i]), withheld)
-        inputs[f'B9:{candidates[i]["name"]}'] = payload
         task = B9_TASK.format(low=B9_WORDS[0], high=B9_WORDS[1])
         value, _ = _run(invoke, state, 'bio', FinaleBio, task, payload)
         candidates[i] = {**candidates[i], 'submission_bio': value['submission_bio'], 'finale_argument': value.get('argument', ''),
@@ -313,28 +317,19 @@ def build(state, invoke):
         for i in team:
             if written.get(candidates[i]['name']):
                 candidates[i] = {**candidates[i], 'submission_bio': written[candidates[i]['name']]}
-                inputs[f'B9:{candidates[i]["name"]}'] = next(p for p in payload['lawyers'] if p['lawyer'].get('name') == candidates[i]['name'])
         report['calls'].append('team profiles')
     bios = {c['name']: c.get('submission_bio', '') for c in candidates}
     c2_payload = mask(c2_input(package, development, bios), withheld)
     value, _ = _run(invoke, state, 'institutional', FinaleC2, C2_TASK, c2_payload)
     development['c2'] = value['c2']
     development['finale_reconsideration'] = value.get('reconsideration', '')
-    inputs['C2'] = {k: c2_payload[k] for k in ('original_c2', 'decisions', 'evidence')}
     report['calls'].append('C2')
-    # Code postconditions first: they are exact and free.
+    # Only exact code postconditions buy a rewrite (v1.0.131 A/B: a model check failed
+    # sound sections as "identifiable" and its rewrites erased legal substance; a
+    # 307-word C2 became 49 words). One rewrite per failed section.
     development['candidates'] = candidates
     report['code_findings'] = code_findings(package, strategy, development)
-    sections = {f'B9:{c["name"]}': c['submission_bio'] for c in candidates}
-    sections['C2'] = development['c2']
-    check, _ = _run(invoke, state, 'review', FinaleCheck, CHECK_TASK,
-                    {'b10_already_said': development.get('b10', ''), 'sections': sections,
-                     'presented': [candidates[i]['name'] for i in presented], 'inputs': inputs})
-    report['check'] = check
-    failed = {s['section']: s['defect'] for s in check.get('sections', []) if not s.get('passed')}
-    for key, defects in report['code_findings'].items():
-        failed[key] = (failed.get(key, '') + ' ' + ' '.join(defects)).strip()
-    # One rewrite per failed section, with its exact correction.
+    failed = {key: ' '.join(defects) for key, defects in report['code_findings'].items()}
     for key, defect in failed.items():
         if key == 'C2':
             payload = {**c2_payload, 'previous_draft': development['c2'], 'correct_this': defect}
@@ -344,7 +339,7 @@ def build(state, invoke):
             name = key[3:]
             i = next((j for j, c in enumerate(candidates) if c['name'] == name), None)
             if i is None or i not in presented:
-                continue  # team profiles are factual; a failed one keeps the check as an observation
+                continue  # a team profile keeps its finding as an observation
             payload = {**mask(bio_input(package, development, candidates[i]), withheld), 'previous_draft': candidates[i]['submission_bio'], 'correct_this': defect}
             value, _ = _run(invoke, state, 'bio', FinaleBio, B9_TASK.format(low=B9_WORDS[0], high=B9_WORDS[1]), payload)
             candidates[i] = {**candidates[i], 'submission_bio': value['submission_bio']}

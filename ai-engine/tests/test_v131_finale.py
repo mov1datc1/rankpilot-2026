@@ -39,7 +39,7 @@ DEVELOPMENT = {
 }
 
 
-def fake(log, fail=()):
+def fake(log):
     def invoke(state, role, schema, task, payload):
         log.append((schema.__name__, payload))
         if schema is finale.FinaleBio:
@@ -48,7 +48,7 @@ def fake(log, fail=()):
             return {'profiles': [{'name': p['lawyer']['name'], 'submission_bio': 'Bruno Lima is an associate.'} for p in payload['lawyers']]}, []
         if schema is finale.FinaleC2:
             return {'reconsideration': 'Controversy work.', 'c2': 'The coverage does not reflect our controversy work.'}, []
-        return {'sections': [{'section': k, 'passed': k not in fail, 'defect': 'fix it' if k in fail else ''} for k in payload['sections']]}, []
+        raise AssertionError('no other call')
     return invoke
 
 
@@ -68,17 +68,15 @@ class Finale(unittest.TestCase):
         log = []
         finale.build(self.state(), fake(log))
         for name, payload in log:
-            if name == 'FinaleCheck':
-                continue
             text = str(payload)
             self.assertNotIn('Delta Bank', text, name)
             self.assertNotIn('4.5 million', text, name)
         self.assertIn('Carla Vega Foods', str(log))  # a publishable client keeps its name
 
-    def test_one_call_per_presented_b9_one_for_the_team_one_c2_one_check(self):
+    def test_one_call_per_presented_b9_one_for_the_team_one_c2_and_no_model_check(self):
         log = []
         development, report = finale.build(self.state(), fake(log))
-        self.assertEqual([n for n, _ in log], ['FinaleBio', 'TeamProfiles', 'FinaleC2', 'FinaleCheck'])
+        self.assertEqual([n for n, _ in log], ['FinaleBio', 'TeamProfiles', 'FinaleC2'])
         self.assertEqual(report['rewrites'], [])
         self.assertEqual(development['candidates'][1]['submission_bio'], 'Bruno Lima is an associate.')
         self.assertEqual(development['c2'], 'The coverage does not reflect our controversy work.')
@@ -93,13 +91,28 @@ class Finale(unittest.TestCase):
         bio = next(p for n, p in log if n == 'FinaleBio')
         self.assertEqual(bio['already_said']['b10'], DEVELOPMENT['b10'])
 
-    def test_a_failed_section_is_rewritten_once_and_team_profiles_are_not(self):
+    def test_only_a_code_finding_buys_one_rewrite(self):
         log = []
-        _, report = finale.build(self.state(), fake(log, fail=('B9:Ana Ruiz Soto', 'C2', 'B9:Bruno Lima')))
-        self.assertEqual(sorted(report['rewrites']), ['B9:Ana Ruiz Soto', 'C2'])
-        rewrite = [p for n, p in log if n == 'FinaleBio'][-1]
-        self.assertEqual(rewrite['correct_this'], 'fix it')
-        self.assertEqual(len([n for n, _ in log]), 6)
+        def invoke(state, role, schema, task, payload):
+            value, trace = fake(log)(state, role, schema, task, payload)
+            if schema is finale.FinaleC2 and 'correct_this' not in payload:
+                value = {**value, 'c2': 'Our work is broad.\n\nIt supports a move up one band.'}
+            return value, trace
+        development, report = finale.build(self.state(), invoke)
+        self.assertEqual(report['rewrites'], ['C2'])
+        self.assertIn('movement', [p for n, p in log if n == 'FinaleC2'][-1]['correct_this'])
+        self.assertEqual(development['c2'], 'The coverage does not reflect our controversy work.')
+
+    def test_a_b9_that_narrates_its_argument_and_a_c2_that_asks_to_move_up_are_found_in_code(self):
+        development = {**DEVELOPMENT, 'c2': 'Our work is broad.\n\nIt supports a move up one band.',
+                       'candidates': [{**DEVELOPMENT['candidates'][0], 'submission_bio': 'Her individual case rests on two audits.'}, DEVELOPMENT['candidates'][1]]}
+        found = finale.code_findings(PACKAGE, {}, development)
+        self.assertIn('B9:Ana Ruiz Soto', found)
+        self.assertIn('C2', found)
+
+    def test_the_firms_own_sentences_about_a_lawyer_reach_their_b9(self):
+        package = {**PACKAGE, 'b10_source': 'Ana Ruiz Soto sets the strategy. Bruno handles filings. Ruiz Soto is the main contact.'}
+        self.assertEqual(finale.firm_describes(package, 'Ana Ruiz Soto'), ['Ana Ruiz Soto sets the strategy.', 'Ruiz Soto is the main contact.'])
 
     def test_a_c2_petition_is_found_in_code(self):
         found = finale.code_findings(PACKAGE, {}, {**DEVELOPMENT, 'c2': 'Our work is broad.\n\nWe respectfully request that the firm be ranked in Band 1.'})
