@@ -17,7 +17,7 @@ from core.personal_quality import CategoryAssessment, PERSONAL_QUALITY_CONTRACT,
 from core.candidate_evidence import ProfileCoverage, profile_errors, category_error
 from core.role_evidence import ACTOR_INSTRUCTION
 from core.editorial_execution import PersonalCaseLink, InstitutionalLink, EXECUTION_CONTRACT, execution_errors
-from core.editorial_case import EditorialCase, support_ids as eligible_support_ids, additional_leaders, case_errors, prepare_case
+from core.editorial_case import EditorialCase, support_ids as eligible_support_ids, case_errors
 
 class SupportingMatter(BaseModel):
     matter_id: str
@@ -90,12 +90,8 @@ class Development(BaseModel):
     b10: str
     c2: str = Field(description='English firm-voice case for inclusion/coverage built from the selected evidence. No invented current ranking, band or external reputation.')
 
-EXECUTION_INSTRUCTION=''' Return execution_contract linked-editorial-execution-v1. For every biography actually included by the directory (all supplied Chambers profiles, including develop/do_not_present; Legal 500 only the nominated profiles it includes), submission_case_coverage must bind distinct personally attributed supporting mandates to original source_quote and actual submission_bio public_quote (all material personally led core mandates and substantive supporting work; there is no two-matter ceiling). Keep the nomination decision separate from biography quality. The Audit and this BIO must defend the same distinctive personal contributions. For every mandate described in the BIO, retain any supplied achieved result; do not change it into intended prevention or pending status. Supporting only two source links does not excuse incomplete additional work assertions. When an achieved interim/final result is supplied, execute it; an ongoing mandate or intended stability cannot replace an achieved result. Develop their specific legal contribution, issue and evidenced result or actual pending position in natural B9 prose, retaining material career credentials; a specialty list is not the personal argument. Do not invent an outcome to fill a link. Reserved sources remain eligible personal evidence. Keep confidential identities and identifying metrics out of public quotes. Return institutional_execution once per case_plan institutional argument, using its zero-based argument_index and exact b10_quote/c2_quote from their own fields. B10 demonstrates what the practice did and achieved; C2 explains what that evidence means for the directory's coverage, without copying the B10 passage or repeating a service catalogue. These links are internal verification metadata, not new text to publish. A separately confirmed department head must be described as leading the department/practice in B9; merely being Partner or leading an individual mandate is insufficient.'''
 
-EXECUTION_INSTRUCTION += ' Preserve material career roles even when their original sentence also contains a promotional comparison: retain the role through its actual public_quote, keep the complete original source_quote internally, and withdraw unverified national-superiority or reputation claims from public prose. Do not mechanically copy such comparisons merely to preserve a credential. In B10/C2, do not collectively describe a list as partners when it includes leaders whose partner status is unknown; use neutral lawyer/team leadership and preserve actual individual roles.'
 
-EXECUTION_INSTRUCTION += ' For each personal mandate, execute every available achieved result in safe public generalisation; an ongoing status or a goal cannot substitute for an achieved result supplied by the source. Use pending relief only when no result is supplied.'
-EXECUTION_INSTRUCTION += ' Every present candidate B9 must execute the highest-priority canonical core mandate personally led by that lawyer, alongside distinct existing personal evidence. Do not omit that primary source merely because other supporting cases have easier prose. Preserve all explicit narrative financial context in confidential E2, distinguishing source project cost, claim/exposure and legal matter value with their original currencies. Never move identifying metrics into public sections.'
 
 TASK = '''Develop the complete editorial case, not a summary of the register. If repair_feedback is supplied, repair the identified defects in previous_development and preserve unaffected source-backed content.
 Keep requested_target and objectives distinct from current_band and official observations. Preserve a supplied target as an objective or explicitly justify a recommended change in target_rationale. Preserve useful source-backed career history without treating it as current matter leadership. Use category_rationale to explain each proposed category and any change to the input suggestedRank. Generic labels such as Individual ranking candidate are not a category; use a reasoned specific category or Category pending with the exact gap, without guessing eligibility.
@@ -159,8 +155,6 @@ AUDIT_VOICE = re.compile(
     re.I,
 )
 
-def sanitize_completion_status(status):
-    return sanitize_narrative_voice(str(status or ''))
 
 
 def sanitize_narrative_voice(text):

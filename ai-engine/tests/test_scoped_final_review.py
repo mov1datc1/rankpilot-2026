@@ -4,7 +4,6 @@ Signed field proofs bound to the exact files let the final reviewer skip the
 source narratives of proven records; nothing here approves a delivery.
 """
 import copy
-import json
 import os
 import unittest
 from unittest.mock import patch

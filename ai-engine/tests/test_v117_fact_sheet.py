@@ -111,7 +111,10 @@ class TheRealCallCarriesTheSheet(unittest.TestCase):
         from types import SimpleNamespace
         from unittest.mock import patch
         from core.review_graph import invoke_role
-        from core.editorial_repair import Repair
+        from pydantic import BaseModel
+        class Repair(BaseModel):
+            corrections: list[str]
+            unresolved: list[str]
         raw = SimpleNamespace(usage_metadata=None, response_metadata={})
         with patch('core.review_graph.RAGRouter.get_rag_context', return_value=''), patch('core.review_graph.create_chat_model') as model:
             model.return_value.with_structured_output.return_value.invoke.return_value = {

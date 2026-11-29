@@ -4,7 +4,6 @@ Uses the final review's obligations, not a second editorial policy. Receipts bin
 source, instructions and actual output; an edit invalidates only its own unit.
 The final byte-bound document review remains independent and mandatory.
 """
-import copy
 import json
 import hmac
 import os

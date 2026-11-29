@@ -24,8 +24,7 @@ import random
 import hashlib
 from html import unescape
 from urllib.parse import urlparse
-from datetime import datetime
-from typing import Dict, List, Optional, Any, Tuple
+from typing import Dict, Optional, Any
 
 try:
     import httpx
@@ -559,73 +558,3 @@ def scrape_rankings(directory: str, practice_area: str, jurisdiction: str,
     return result
 
 
-def get_benchmark_summary(benchmark_data: Dict[str, Any]) -> str:
-    """Generate a human-readable summary of benchmark data for prompt injection.
-    
-    This is what gets injected into the LLM strategic context.
-    """
-    if not benchmark_data:
-        return ""
-    
-    source = benchmark_data.get("source", "unknown")
-    practice = benchmark_data.get("practice_area", "")
-    jurisdiction = benchmark_data.get("jurisdiction", "")
-    scraped_at = benchmark_data.get("scraped_at", "unknown date")
-    
-    lines = [
-        f"OBSERVED BENCHMARK DATA ({source.upper()}, fetched {scraped_at}; not verification of a user claim):",
-        f"Practice: {practice} | Jurisdiction: {jurisdiction}",
-    ]
-    
-    structure = benchmark_data.get("structure", {})
-    
-    # Firm bands
-    if structure.get("has_firm_bands"):
-        firm_bands = structure.get("firm_bands", [])
-        total_firms = benchmark_data.get("total_firms", 0)
-        lines.append(f"- Firm ranking: YES — {total_firms} ranked firms across {len(firm_bands)} bands/tiers")
-        lines.append(f"- Firm bands available: {', '.join(firm_bands)}")
-        
-        # List top firms per band (first 3)
-        firms = benchmark_data.get("firms", [])
-        bands_shown = set()
-        for firm in firms:
-            band = firm.get("band", "")
-            if band not in bands_shown:
-                band_firms = [f["name"] for f in firms if f.get("band") == band]
-                if len(band_firms) > 3:
-                    firms_str = ", ".join(band_firms[:3]) + f" (+{len(band_firms)-3} more)"
-                else:
-                    firms_str = ", ".join(band_firms)
-                lines.append(f"  • {band}: {firms_str}")
-                bands_shown.add(band)
-    else:
-        lines.append("- Firm ranking data unavailable in this response; do not infer that firms are not ranked.")
-    
-    # Individual categories
-    if structure.get("has_individual_bands"):
-        ind_cats = structure.get("individual_categories", [])
-        total_ind = benchmark_data.get("total_individuals", 0)
-        lines.append(f"- Individual ranking: YES — {total_ind} ranked lawyers across {len(ind_cats)} categories")
-        lines.append(f"- Individual categories: {', '.join(ind_cats)}")
-        
-        # Show top individuals per category (first 2)
-        individuals = benchmark_data.get("individuals", [])
-        cats_shown = set()
-        for ind in individuals:
-            cat = ind.get("band", "")
-            if cat not in cats_shown:
-                cat_inds = [f"{i['name']} ({i['firm']})" for i in individuals if i.get("band") == cat]
-                if len(cat_inds) > 2:
-                    inds_str = ", ".join(cat_inds[:2]) + f" (+{len(cat_inds)-2} more)"
-                else:
-                    inds_str = ", ".join(cat_inds)
-                lines.append(f"  • {cat}: {inds_str}")
-                cats_shown.add(cat)
-    
-    # Editorial
-    editorial = benchmark_data.get("editorial_summary", "")
-    if editorial:
-        lines.append(f"- Editorial context: \"{editorial[:200]}...\"" if len(editorial) > 200 else f"- Editorial context: \"{editorial}\"")
-    
-    return "\n".join(lines)

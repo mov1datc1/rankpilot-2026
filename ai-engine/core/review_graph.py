@@ -8,11 +8,9 @@ from utils.literal_source import table_text_view
 import json
 import re
 import time
-from pathlib import Path
 from typing import List, Literal, Optional
 from typing_extensions import TypedDict
 from pydantic import BaseModel, Field, model_validator, ValidationError
-from openai import APIConnectionError
 from openai.lib._pydantic import to_strict_json_schema
 from langgraph.graph import StateGraph, END
 from utils.model_factory import create_chat_model, get_model_settings

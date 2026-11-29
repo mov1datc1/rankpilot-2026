@@ -1,4 +1,4 @@
-import copy,json,unittest
+import copy,unittest
 from unittest.mock import patch
 from pydantic import ValidationError
 from core.personal_quality import PERSONAL_QUALITY_CONTRACT,required_personal_matters,personal_quality_errors

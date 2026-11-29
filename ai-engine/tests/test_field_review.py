@@ -67,7 +67,6 @@ class FieldReviewTests(unittest.TestCase):
         self.assertEqual(sorted(o['field'] for o in closed['field_review_observations']),sorted([other,institutional]))
 
     def test_one_grouped_call_repairs_several_fields_and_counts_once(self):
-        from core import field_review
         current=state();current.update(schedule(current));units=units_for(current)
         matters=[u for u in units if u['field'] in ('b10','c2')]
         self.assertEqual(len(matters),2,[u['field'] for u in units])

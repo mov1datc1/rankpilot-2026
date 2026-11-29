@@ -4,7 +4,6 @@ import unicodedata
 from pydantic import BaseModel, Field
 from typing import Literal
 
-CONTRACT = 'candidate-profile-v1'
 # v1.0.102: the firm's own methodology (rag_knowledge "¿Cómo rankeamos
 # abogado_as?", section E) proposes "Band ranking" for partners with proven
 # leadership, relevant matters and reputation, e.g. "Band 5 candidate" /

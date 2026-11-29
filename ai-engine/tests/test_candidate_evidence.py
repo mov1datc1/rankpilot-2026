@@ -1,11 +1,10 @@
 import copy
 import unittest
 from core.candidate_evidence import profile_units, profile_errors, category_error, bind_public_quote
-from core.editorial_case import obligations, execution_verdict_contract, execution_defects, execution_output
+from core.editorial_case import obligations, execution_output
 from core.editorial_development import development_errors, DEVELOPMENT_VERSION, development_contract
 from core.editorial_repair import repair_targets, apply_corrections
 from test_editorial_case import fixture
-from core.review_graph import Verdict
 from openai.lib._pydantic import to_strict_json_schema
 
 BIO='Before joining the firm, Sofia served as Legal Director for three countries at Example Staffing. She is Vice President of the Labour Commission at Example Federation. Her work connects governance and disputes.'

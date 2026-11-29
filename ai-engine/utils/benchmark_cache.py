@@ -116,65 +116,7 @@ def save_benchmark_cache(directory: str, practice_area: str,
         return False
 
 
-def is_cache_valid(directory: str, practice_area: str, 
-                    jurisdiction: str, ttl_days: int = DEFAULT_TTL_DAYS) -> bool:
-    """Quick check if valid cache exists without loading full data."""
-    return get_cached_benchmark(directory, practice_area, jurisdiction, ttl_days) is not None
 
 
-def invalidate_cache(directory: str, practice_area: str, jurisdiction: str) -> bool:
-    """Force-expire a cache entry by deleting the file.
-    
-    Returns:
-        True if file was deleted, False if it didn't exist.
-    """
-    key = _sanitize_key(directory, practice_area, jurisdiction)
-    cache_path = os.path.join(CACHE_DIR, f"{key}.json")
-    
-    if os.path.exists(cache_path):
-        os.remove(cache_path)
-        print(f"[BENCHMARK CACHE] INVALIDATED — {key}")
-        return True
-    return False
 
 
-def list_cached_benchmarks() -> list:
-    """List all cached benchmarks with their age."""
-    if not os.path.exists(CACHE_DIR):
-        return []
-    
-    results = []
-    now = datetime.utcnow()
-    
-    for filename in os.listdir(CACHE_DIR):
-        if not filename.endswith(".json"):
-            continue
-        
-        filepath = os.path.join(CACHE_DIR, filename)
-        try:
-            with open(filepath, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            
-            scraped_at = data.get("scraped_at", "unknown")
-            age_days = "?"
-            if scraped_at != "unknown":
-                try:
-                    scraped_dt = datetime.fromisoformat(scraped_at.replace("Z", "+00:00")).replace(tzinfo=None)
-                    age_days = (now - scraped_dt).days
-                except ValueError:
-                    pass
-            
-            results.append({
-                "key": filename.replace(".json", ""),
-                "source": data.get("source", "unknown"),
-                "practice_area": data.get("practice_area", ""),
-                "jurisdiction": data.get("jurisdiction", ""),
-                "scraped_at": scraped_at,
-                "age_days": age_days,
-                "total_firms": data.get("total_firms", 0),
-                "total_individuals": data.get("total_individuals", 0),
-            })
-        except (json.JSONDecodeError, IOError):
-            results.append({"key": filename, "error": "corrupt"})
-    
-    return results

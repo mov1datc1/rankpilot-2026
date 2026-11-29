@@ -2,7 +2,7 @@ import copy
 import unittest
 from unittest.mock import patch
 from core.editorial_development import development_errors
-from core.review_graph import editor, ACCEPTANCE_CRITERIA, create_review_graph
+from core.review_graph import editor, ACCEPTANCE_CRITERIA
 from utils.rag_router import RAGRouter
 
 SOURCE='Partner Sofia Vega led the negotiations and prevented a strike. Exposure fell by approximately eighty percent.'

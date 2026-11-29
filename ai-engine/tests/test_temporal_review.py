@@ -1,9 +1,8 @@
 """Offline tests: policy propagation and gates, not paid model quality claims."""
-import copy
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
-from core.review_graph import (BASE, Verdict, calibrate_verdict, editor,
+from core.review_graph import (Verdict, calibrate_verdict, editor,
                                register_gate, release_gate, selection_gate, strategist, writer)
 
 

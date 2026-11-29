@@ -17,14 +17,7 @@ from core.role_evidence import ACTOR_INSTRUCTION
 from core.editorial_case import EditorialCase, support_ids as eligible_support_ids, case_errors, vague_scale_comparison
 from core.editorial_execution import EXECUTION_CONTRACT, InstitutionalLink, personal_case_errors, institutional_errors, missing_head_bios, primary_lead_anchor
 
-class Correction(BaseModel):
-    path: str
-    value: Union[str, Candidate]
-    reason: str
 
-class Repair(BaseModel):
-    corrections: list[Correction]
-    unresolved: list[str]
 
 def profile_output_keys(items):
     """Keep legacy single-unit keys, disambiguating atomic entities by position."""
