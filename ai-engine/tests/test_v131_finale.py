@@ -1,0 +1,110 @@
+"""v1.0.131: B9 and C2 written last, from the finished case, with one job and a small input."""
+import unittest
+
+from core import finale
+
+PACKAGE = {
+    'firm_name': 'Delta Legal', 'practice_area': 'Tax', 'directory': 'Chambers',
+    'c2_source': 'We consider the coverage broadly accurate, but it does not reflect our controversy work.',
+    'filing_details': {'heads': [{'name': 'Ana Ruiz Soto'}]},
+    'lawyers': [{'name': 'Ana Ruiz Soto', 'role': 'Partner', 'bio': 'Ana leads tax controversy and advised Delta Bank on audits.'},
+                {'name': 'Bruno Lima', 'role': 'Associate', 'bio': 'Bruno works on tax audits.'}],
+    'matters': [
+        {'id': 'm1', 'client': 'Delta Bank', 'publication_route': 'E', 'resolved_publication_status': 'confidential',
+         'summary': 'Delta Bank faced an assessment of USD 4.5 million.', 'value': 'USD 4.5 million'},
+        {'id': 'm2', 'client': 'Carla Vega Foods', 'publication_route': 'D', 'resolved_publication_status': 'publishable',
+         'summary': 'Carla Vega Foods restructured its group.'},
+        {'id': 'm3', 'client': 'Omega Retail', 'publication_route': 'D', 'resolved_publication_status': 'publishable',
+         'summary': 'Omega Retail obtained a refund.'},
+        {'id': 'm4', 'client': 'Sigma Ports', 'publication_route': 'D', 'resolved_publication_status': 'publishable',
+         'summary': 'Sigma Ports won an appeal.'},
+    ],
+}
+DEVELOPMENT = {
+    'b10': 'Delta Legal is known for tax controversy.', 'c2': 'old c2',
+    'matters': [{'matter_id': 'm1', 'text': 'Delta Bank faced an assessment of USD 4.5 million. The audit closed.', 'completion_status': 'Closed.'},
+                {'matter_id': 'm2', 'text': 'Carla Vega Foods restructured its group. Done.', 'completion_status': 'Completed.'},
+                {'matter_id': 'm3', 'text': 'Omega Retail obtained a refund.', 'completion_status': 'Refund obtained.'},
+                {'matter_id': 'm4', 'text': 'Sigma Ports won an appeal.', 'completion_status': 'Appeal won.'}],
+    'candidates': [
+        {'name': 'Ana Ruiz Soto', 'recommendation': 'present', 'suggested_ranking': 'Band 3',
+         'why_candidate': 'Leads audits for Delta Bank.', 'submission_bio': 'old',
+         'supporting_matters': [{'matter_id': 'm2', 'personal_role': 'Team member'},
+                                {'matter_id': 'm1', 'personal_role': 'Lead partner'},
+                                {'matter_id': 'm3', 'personal_role': 'Lead partner', 'proof_clause': 'led the refund claim, which obtained the refund'},
+                                {'matter_id': 'm4', 'personal_role': 'Lead partner'}]},
+        {'name': 'Bruno Lima', 'recommendation': 'develop', 'submission_bio': 'old',
+         'supporting_matters': [{'matter_id': 'm1', 'personal_role': 'Team member'}]},
+    ],
+}
+
+
+def fake(log, fail=()):
+    def invoke(state, role, schema, task, payload):
+        log.append((schema.__name__, payload))
+        if schema is finale.FinaleBio:
+            return {'argument': 'Ana runs the hardest audits.', 'submission_bio': 'Ana Ruiz Soto heads the practice.', 'proofs_used': ['P1']}, []
+        if schema is finale.TeamProfiles:
+            return {'profiles': [{'name': p['lawyer']['name'], 'submission_bio': 'Bruno Lima is an associate.'} for p in payload['lawyers']]}, []
+        if schema is finale.FinaleC2:
+            return {'reconsideration': 'Controversy work.', 'c2': 'The coverage does not reflect our controversy work.'}, []
+        return {'sections': [{'section': k, 'passed': k not in fail, 'defect': 'fix it' if k in fail else ''} for k in payload['sections']]}, []
+    return invoke
+
+
+class Finale(unittest.TestCase):
+    def state(self):
+        import copy
+        return {'package': copy.deepcopy(PACKAGE), 'strategy': {'matters': [{'matter_id': 'm1', 'disposition': 'core'}]},
+                'development': copy.deepcopy(DEVELOPMENT)}
+
+    def test_led_mandates_come_first_and_at_most_three(self):
+        proofs = finale.proofs_for(PACKAGE, DEVELOPMENT, DEVELOPMENT['candidates'][0], finale.PRESENTED_PROOFS)
+        self.assertEqual([p['matter_id'] for p in proofs], ['m1', 'm3', 'm4'])
+        self.assertTrue(all(p['lead'] for p in proofs))
+        self.assertEqual(proofs[1]['proof'], 'led the refund claim, which obtained the refund')
+
+    def test_confidential_names_and_figures_never_reach_the_writers(self):
+        log = []
+        finale.build(self.state(), fake(log))
+        for name, payload in log:
+            if name == 'FinaleCheck':
+                continue
+            text = str(payload)
+            self.assertNotIn('Delta Bank', text, name)
+            self.assertNotIn('4.5 million', text, name)
+        self.assertIn('Carla Vega Foods', str(log))  # a publishable client keeps its name
+
+    def test_one_call_per_presented_b9_one_for_the_team_one_c2_one_check(self):
+        log = []
+        development, report = finale.build(self.state(), fake(log))
+        self.assertEqual([n for n, _ in log], ['FinaleBio', 'TeamProfiles', 'FinaleC2', 'FinaleCheck'])
+        self.assertEqual(report['rewrites'], [])
+        self.assertEqual(development['candidates'][1]['submission_bio'], 'Bruno Lima is an associate.')
+        self.assertEqual(development['c2'], 'The coverage does not reflect our controversy work.')
+        self.assertEqual(development['finale_version'], finale.VERSION)
+
+    def test_c2_and_b9_receive_what_is_already_said(self):
+        log = []
+        finale.build(self.state(), fake(log))
+        c2 = next(p for n, p in log if n == 'FinaleC2')
+        self.assertEqual(c2['already_said']['b10'], DEVELOPMENT['b10'])
+        self.assertIn('Ana Ruiz Soto', c2['already_said']['b9'])
+        bio = next(p for n, p in log if n == 'FinaleBio')
+        self.assertEqual(bio['already_said']['b10'], DEVELOPMENT['b10'])
+
+    def test_a_failed_section_is_rewritten_once_and_team_profiles_are_not(self):
+        log = []
+        _, report = finale.build(self.state(), fake(log, fail=('B9:Ana Ruiz Soto', 'C2', 'B9:Bruno Lima')))
+        self.assertEqual(sorted(report['rewrites']), ['B9:Ana Ruiz Soto', 'C2'])
+        rewrite = [p for n, p in log if n == 'FinaleBio'][-1]
+        self.assertEqual(rewrite['correct_this'], 'fix it')
+        self.assertEqual(len([n for n, _ in log]), 6)
+
+    def test_a_c2_petition_is_found_in_code(self):
+        found = finale.code_findings(PACKAGE, {}, {**DEVELOPMENT, 'c2': 'Our work is broad.\n\nWe respectfully request that the firm be ranked in Band 1.'})
+        self.assertIn('C2', found)
+
+
+if __name__ == '__main__':
+    unittest.main()

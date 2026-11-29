@@ -1,3 +1,30 @@
+## 1.0.131: cleanup of code that no longer runs, and a final stage that writes B9 and C2 from the finished case (prototype, not yet connected)
+
+**Diagnosis across 17 saved runs (five practices, several firms).**
+- Writing every section costs 0.4-1.5 USD per case. Field review plus repair costs 0.4-4.7 USD, 55-65 % of the case.
+- B9 and C2 are 80 % of the fields sent to repair (52 B9 and 18 C2, against 7 B10 and 11 matters).
+- The rubric has scored B9 2/5 in every version since 1.0.126.
+- Cause, in the structure rather than the wording:
+  - B9 is written in parallel with the work highlights and before B10, and C2 in the same call as B10, so neither knows what the other sections say.
+  - Their prompts and review obligations demand every mandate, every profile unit and a literal quote of each in the B9 (one `personal_case` obligation per mandate, Audit-to-B9 consistency, "preserve every substantive mandate").
+  - The writer inventories to pass review, and the reviewer sends back whatever it left out.
+
+**Cleanup (cleanup plan, phases 1-2).**
+- About 11,400 lines of engine code that no longer ran: the retired 21-node pipeline, its prompts, schemas and validators, and an execution instruction built at import but never sent to a model.
+- Seven frontend files nothing imported.
+- The documentation of the retired flow.
+- Tests of removed code are dropped; every test of live code stays.
+
+**Final stage (`core/finale.py`, not yet called by the graph).**
+- B9 and C2 are written last, from the decided case, the finished work highlights and B10.
+- A presented lawyer's B9 makes the individual case with at most three of their own mandates as proofs, led work first.
+- The lawyers not presented get short factual profiles in one call.
+- C2 receives B10 and the B9s as text already said.
+- Confidential client names and figures are withheld from every writer input in code.
+- One editorial check against the owner's criteria; at most one rewrite of a section that fails.
+- Estimated first pass: 0.19-0.28 USD per case.
+- It is validated by a paid A/B on saved runs before it replaces the current B9/C2 path and its review obligations.
+
 ## 1.0.130: the plan decides each lawyer's proof of each mandate; B9 and C2 cite it
 
 The 1.0.129 checks did not stop B9 from re-telling the matters. Three paid passes on the saved Public Law run found three ways around surface rules:
