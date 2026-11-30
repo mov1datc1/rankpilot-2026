@@ -129,6 +129,10 @@ class Finale(unittest.TestCase):
         # A positioning stated as the conclusion of the evidence is not a petition (v1.0.125).
         self.assertNotIn('C2', finale.code_findings(PACKAGE, {}, {**DEVELOPMENT, 'c2': 'Our controversy work is broad.\n\nThe breadth and results of this work are those of a Band 1 practice.'}))
 
+    def test_the_b9_never_infers_client_behaviour_from_a_role(self):
+        # v1.0.131 final run: "Clients seek his strategic direction" cost four field-review cycles.
+        self.assertIn('Never\n   infer client behaviour', finale.B9_TASK)
+
     def test_proof_labels_never_reach_the_submission(self):
         def invoke(state, role, schema, task, payload):
             value, trace = fake([])(state, role, schema, task, payload)

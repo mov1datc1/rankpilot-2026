@@ -56,8 +56,10 @@ matter, and B10 (supplied as already_said) already presents the practice.
    the kind of problem clients bring to them.
 2. Make the individual case in two or three points drawn from their profile, the firm's
    own description of them (firm_describes) and the shared decision: their judgement,
-   autonomy, the trust clients and authorities place in them, the legal sophistication of
-   their own work, how they lead a team. SHOW each point through what the lawyer does;
+   autonomy, the legal sophistication of their own work, how they lead a team, and the
+   trust clients or authorities place in them ONLY where a supplied text says so. Never
+   infer client behaviour or a client-facing role ("clients seek his direction", "a primary
+   client contact") from a title or a lead role. SHOW each point through what the lawyer does;
    never narrate the argument or the evidence ("his individual case rests on", "his case
    for recognition", "evidences", "this role places him", "sole-lead responsibility"),
    and never use a lead or co-lead label as the argument itself.
