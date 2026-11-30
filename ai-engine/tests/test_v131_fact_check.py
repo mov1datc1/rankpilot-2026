@@ -283,7 +283,7 @@ class Neutralize(unittest.TestCase):
                          'Advice within the framework of international law.')
         self.assertEqual(fact_check.neutralize_contested('The client pursued a treaty arbitration seated in Paris.', [c]),
                          'The client pursued an arbitration.')
-        self.assertEqual(fact_check.neutralize_contested('A useful note on Venezuelan public law.', [c]), 'A useful note on Venezuelan public law.')
+        self.assertEqual(fact_check.neutralize_contested('A useful note on Norland public law.', [c]), 'A useful note on Norland public law.')
 
 
 class SameEntity(unittest.TestCase):
