@@ -136,6 +136,16 @@ class Finale(unittest.TestCase):
         development, _ = finale.build(self.state(), invoke)
         self.assertEqual(development['candidates'][0]['submission_bio'], 'Ana Ruiz Soto led the refund claim. She won the appeal.')
 
+    def test_an_unverified_table_is_never_given_to_c2_as_a_fact(self):
+        log = []
+        state = self.state(); state['package']['ranking_verification'] = {'status': 'unavailable'}
+        finale.build(state, fake(log))
+        self.assertFalse(next(p for n, p in log if n == 'FinaleC2')['coverage_verified'])
+        self.assertIn('coverage_verified is false', finale.C2_TASK)
+        state = self.state(); state['package']['ranking_verification'] = {'status': 'verified_match'}
+        log = []; finale.build(state, fake(log))
+        self.assertTrue(next(p for n, p in log if n == 'FinaleC2')['coverage_verified'])
+
 
 class Graph(unittest.TestCase):
     """The final stage inside the graph: writer node, review obligations, model per section."""

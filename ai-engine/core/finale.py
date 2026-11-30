@@ -28,7 +28,7 @@ from typing import List
 
 from pydantic import BaseModel, Field
 
-VERSION = 'finale-v4'
+VERSION = 'finale-v5'
 PRESENTED_PROOFS = 3
 TEAM_PROOFS = 2
 B9_WORDS = (150, 350)
@@ -88,7 +88,10 @@ presentation of the practice (B10 does that) and not the lawyers' biographies (B
 that): both are supplied as already_said, and C2 must not repeat their sentences or
 their proofs. C2 answers: what should the researcher reconsider, and why?
 (a) Start from the current coverage as the firm reads it (original_c2 gives the firm's
-    own reading; keep it when it is substantive).
+    own reading; keep it when it is substantive). When coverage_verified is false, the
+    directory's table and its individual entries were not verified: never state as a fact
+    whether the firm or a lawyer appears in a table, at what position, or what the current
+    coverage says; speak of the firm's own reading ("we consider that ...").
 (b) State the precise aspect that deserves reconsideration: the practice's position, a
     named lawyer, a capability or type of work the coverage does not reflect. When
     original_c2 argues from people (a leadership structure, autonomy, client reliance),
@@ -253,6 +256,8 @@ def c2_input(package, development, bios):
             'directory': package.get('directory'), 'original_c2': package.get('c2_source', ''),
             'current_band': package.get('current_band'), 'requested_target': package.get('requested_target'),
             'ranking_verification': package.get('ranking_verification') or {},
+            # v1.0.131 graph probe: an unverified table was stated as fact ("does not currently appear").
+            'coverage_verified': str((package.get('ranking_verification') or {}).get('status', '')).startswith('verified'),
             'original_strategy': development.get('original_strategy', ''),
             'decisions': [{'name': c['name'], **_decision(c)} for c in development.get('candidates', [])],
             'presented': [c['name'] for c in presented],
