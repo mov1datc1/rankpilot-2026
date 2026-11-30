@@ -172,6 +172,7 @@ class ReviewState(TypedDict, total=False):
     writer_validated: bool
     letter_repair_requested: bool
     letter_repair_report: dict
+    finale_report: dict
     audit_build: dict
     safe_closure: dict
     audit_review: dict
@@ -387,6 +388,8 @@ def prompt_cache_key(role):
     return ('rp:'+role[:40]+':'+revision)[:64]
 
 
+SOURCE_REFERENCE_NOTE = '\nSource references in extraction provenance point to the enclosing record source_excerpt: start/end are exact zero-based character offsets, end exclusive. Read that complete original source, including qualifications and contradictions. References only replace verbatim duplicates, not missing evidence.\n'
+
 def invoke_role(state, role, schema, instruction, payload):
     from core.editorial_reasoning import reasoning_guidance, REASONING_VERSION
     instruction += '\n' + reasoning_guidance(role)
@@ -449,7 +452,7 @@ def invoke_role(state, role, schema, instruction, payload):
     # otherwise raises before returning metadata. Validate locally after status.
     chain = model.with_structured_output(strict_schema, method='json_schema', strict=True, include_raw=True)
     from core.editorial_role_policy import role_base
-    static = role_base(role, BASE) + '\nSource references in extraction provenance point to the enclosing record source_excerpt: start/end are exact zero-based character offsets, end exclusive. Read that complete original source, including qualifications and contradictions. References only replace verbatim duplicates, not missing evidence.\n'
+    static = role_base(role, BASE) + SOURCE_REFERENCE_NOTE
     dynamic = methodology + '\nTASK:\n' + instruction
     # Same text either way; as two blocks the static role block can carry the cache breakpoint.
     system = [{'type':'text','text':static},{'type':'text','text':dynamic}] if cache_plan=='static' else static + dynamic
@@ -1261,7 +1264,17 @@ def create_review_graph():
             result['node_events']=list(state.get('node_events',[]))+[{'node':name,'seconds':round(time.monotonic()-started,3),'status':'rejected' if result.get('errors') else 'completed'}]
             return result
         return run
-    for name,fn in [('register',register_gate),('strategy',select_or_reuse),('selection',selection_gate),('selection_review',selection_review),('case',prepare_case),('development',develop),('writer',writer),('editor',editor),('release',release_gate)]:g.add_node(name,observed(name,fn))
+    def write_audit(state):
+        # v1.0.131: B9 and C2 are written last, from the finished case, before the
+        # Audit that must argue the same B9s (core/finale.py; RANKPILOT_FINALE).
+        from core import finale
+        if not finale.due(state):
+            return writer(state)
+        state=finale.before_audit(state)
+        result=writer(state)
+        return {**result,'development':state['development'],'finale_report':state['finale_report'],
+                'trace':result.get('trace',state['trace'])}
+    for name,fn in [('register',register_gate),('strategy',select_or_reuse),('selection',selection_gate),('selection_review',selection_review),('case',prepare_case),('development',develop),('writer',write_audit),('editor',editor),('release',release_gate)]:g.add_node(name,observed(name,fn))
     def audit_repair(state):
         # Direct graph execution must carry the current judge's diagnosis into
         # the same targeted path used by Studio, not regenerate the whole letter.

@@ -108,6 +108,9 @@ def units_for(state):
         if obligation['output_scope']=='audit' or obligation['id'].endswith('b9_audit_consistency'):
             continue
         path=obligation['field']
+        from core import finale
+        if finale.reviewed_later(path) and not proposal.get('finale_version'):
+            continue  # rewritten by the final stage, then judged against its contract
         text,_=execution_output(package,proposal,{},path)
         if not text.strip():
             raise ValueError('Field review cannot certify an absent output: '+path)

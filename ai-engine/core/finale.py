@@ -296,9 +296,21 @@ def code_findings(package, strategy, development):
     return found
 
 
-def _run(invoke, state, unit, schema, task, payload):
+def _run(invoke, state, unit, schema, task, payload, traces=None):
     value, trace = invoke({**state, 'rag_disabled': True, 'rag_unit': unit}, 'development', schema, task, payload)
+    if traces is not None and trace:
+        traces.append(trace[-1])
     return value, trace
+
+
+def _parallel(jobs):
+    """Run independent calls together (each B9 and the team profiles); results in job order."""
+    if len(jobs) < 2:
+        return [job() for job in jobs]
+    from concurrent.futures import ThreadPoolExecutor
+    from core.editorial_construction import parallel_units
+    with ThreadPoolExecutor(max_workers=max(1, min(len(jobs), parallel_units()))) as pool:
+        return [f.result() for f in [pool.submit(job) for job in jobs]]
 
 
 def build(state, invoke):
@@ -308,26 +320,29 @@ def build(state, invoke):
     candidates = development.get('candidates', [])
     presented = [i for i, c in enumerate(candidates) if c.get('recommendation') == 'present']
     team = [i for i, c in enumerate(candidates) if c.get('recommendation') != 'present']
-    report = {'version': VERSION, 'calls': [], 'rewrites': [], 'code_findings': {}}
+    traces = []
+    report = {'version': VERSION, 'calls': [], 'rewrites': [], 'code_findings': {}, 'trace': traces}
     withheld = masks(package)
-    for i in presented:
-        payload = mask(bio_input(package, development, candidates[i]), withheld)
-        task = B9_TASK.format(low=B9_WORDS[0], high=B9_WORDS[1])
-        value, _ = _run(invoke, state, 'bio', FinaleBio, task, payload)
+    task = B9_TASK.format(low=B9_WORDS[0], high=B9_WORDS[1])
+    bio_payloads = {i: mask(bio_input(package, development, candidates[i]), withheld) for i in presented}
+    jobs = [(lambda i=i: _run(invoke, state, 'bio', FinaleBio, task, bio_payloads[i], traces)[0]) for i in presented]
+    if team:
+        team_payload = mask(team_input(package, development, [candidates[i] for i in team]), withheld)
+        jobs.append(lambda: _run(invoke, state, 'bio', TeamProfiles, TEAM_TASK.format(low=TEAM_WORDS[0], high=TEAM_WORDS[1]), team_payload, traces)[0])
+    results = _parallel(jobs)
+    for i, value in zip(presented, results):
         candidates[i] = {**candidates[i], 'submission_bio': clean(value['submission_bio']), 'finale_argument': value.get('argument', ''),
-                         'finale_proofs': [p for p in payload['proofs'] if p['id'] in (value.get('proofs_used') or [])]}
+                         'finale_proofs': [p for p in bio_payloads[i]['proofs'] if p['id'] in (value.get('proofs_used') or [])]}
         report['calls'].append(f'B9:{candidates[i]["name"]}')
     if team:
-        payload = mask(team_input(package, development, [candidates[i] for i in team]), withheld)
-        value, _ = _run(invoke, state, 'bio', TeamProfiles, TEAM_TASK.format(low=TEAM_WORDS[0], high=TEAM_WORDS[1]), payload)
-        written = {p['name']: p['submission_bio'] for p in value.get('profiles', [])}
+        written = {p['name']: p['submission_bio'] for p in results[-1].get('profiles', [])}
         for i in team:
             if written.get(candidates[i]['name']):
                 candidates[i] = {**candidates[i], 'submission_bio': clean(written[candidates[i]['name']])}
         report['calls'].append('team profiles')
     bios = {c['name']: c.get('submission_bio', '') for c in candidates}
     c2_payload = mask(c2_input(package, development, bios), withheld)
-    value, _ = _run(invoke, state, 'institutional', FinaleC2, C2_TASK, c2_payload)
+    value, _ = _run(invoke, state, 'institutional', FinaleC2, C2_TASK, c2_payload, traces)
     development['c2'] = clean(value['c2'])
     development['finale_reconsideration'] = value.get('reconsideration', '')
     report['calls'].append('C2')
@@ -340,17 +355,106 @@ def build(state, invoke):
     for key, defect in failed.items():
         if key == 'C2':
             payload = {**c2_payload, 'previous_draft': development['c2'], 'correct_this': defect}
-            value, _ = _run(invoke, state, 'institutional', FinaleC2, C2_TASK, payload)
+            value, _ = _run(invoke, state, 'institutional', FinaleC2, C2_TASK, payload, traces)
             development['c2'] = clean(value['c2'])
         else:
             name = key[3:]
             i = next((j for j, c in enumerate(candidates) if c['name'] == name), None)
             if i is None or i not in presented:
                 continue  # a team profile keeps its finding as an observation
-            payload = {**mask(bio_input(package, development, candidates[i]), withheld), 'previous_draft': candidates[i]['submission_bio'], 'correct_this': defect}
-            value, _ = _run(invoke, state, 'bio', FinaleBio, B9_TASK.format(low=B9_WORDS[0], high=B9_WORDS[1]), payload)
+            payload = {**bio_payloads[i], 'previous_draft': candidates[i]['submission_bio'], 'correct_this': defect}
+            value, _ = _run(invoke, state, 'bio', FinaleBio, task, payload, traces)
             candidates[i] = {**candidates[i], 'submission_bio': clean(value['submission_bio'])}
         report['rewrites'].append(key)
     development['candidates'] = candidates
     development['finale_version'] = VERSION
     return development, report
+
+
+# ---------------------------------------------------------------- the graph
+
+def enabled():
+    """RANKPILOT_FINALE=1 turns the final stage on (default off until accepted)."""
+    import os
+    return os.environ.get('RANKPILOT_FINALE', '').strip().lower() in ('1', 'true', 'on')
+
+
+def section_model(schema):
+    """Per-section model: RANKPILOT_FINALE_C2_MODEL / RANKPILOT_FINALE_B9_MODEL; empty = the graph's model."""
+    import os
+    key = 'RANKPILOT_FINALE_C2_MODEL' if schema is FinaleC2 else 'RANKPILOT_FINALE_B9_MODEL'
+    return os.environ.get(key, '').strip()
+
+
+def graph_invoke(state, role, schema, task, payload):
+    model = section_model(schema)
+    if model.startswith('claude-'):
+        from utils.anthropic_role import invoke_claude
+        return invoke_claude(state, role, schema, task, payload, model)
+    from core.review_graph import invoke_role
+    return invoke_role(state, role, schema, task, payload)
+
+
+def due(state):
+    """Run once per development, before a fresh Audit (a letter repair keeps the written sections)."""
+    development = state.get('development') or {}
+    return (enabled() and development.get('candidates') is not None and not state.get('letter')
+            and development.get('finale_version') != VERSION)
+
+
+def before_audit(state):
+    """The Audit reads the final B9s, so the stage runs first in the writer node."""
+    development, report = build(state, graph_invoke)
+    trace = list(state.get('trace', [])) + report.pop('trace')
+    return {**state, 'development': development, 'trace': trace, 'finale_report': report}
+
+
+FINALE_B9_REVIEW = ('Verify this B9 against these sources only. Every fact, role, credential and result it states must be '
+                    'supported. It is the lawyer\'s individual case (role, judgement, autonomy, client trust, legal '
+                    'sophistication) proved by the mandates it chose, at most three, each a clause with their own '
+                    'contribution and its result or current stage. It does NOT need to cover other mandates, every profile '
+                    'credential or re-tell a matter: section D/E and the Audit carry them. No confidential client or '
+                    'figure may be identifiable; no band or ranking request. Person: ')
+FINALE_C2_REVIEW = ('Verify this C2 against these sources: it starts from the current coverage, argues the one aspect it asks '
+                    'the researchers to reconsider with supported evidence, keeps the firm\'s own thesis, concludes once, '
+                    'and never asks for a band, a tier or a movement. Every fact must be supported; it does not need to '
+                    'repeat B10, the B9s or every mandate.')
+
+
+def obligations(package, strategy, proposal, result, register):
+    """With the final stage, B9 and C2 are reviewed against ITS contract.
+
+    The construction-era obligations asked every B9 for every attributed mandate,
+    every profile unit and a literal quote for each (personal_case, depth, profile,
+    b9_audit_consistency) and C2 for each argument: the final judge would fail a
+    three-proof B9 and send it back to the inventory. The confirmed-head obligation
+    stays (it is a fact), and the Audit/B9 consistency is checked from the Audit side.
+    """
+    if not proposal.get('finale_version'):
+        return result
+    kept = [o for o in result if not (
+        (o['field'].endswith('/submission_bio') and not o['id'].startswith('head:'))
+        or o['field'] == 'c2' or o['id'].startswith('personal_audit:'))]
+    people = {str(p.get('name') or p.get('fullName') or '').casefold(): p for p in package.get('lawyers', [])}
+    for i, candidate in enumerate(proposal.get('candidates', [])):
+        if not str(candidate.get('submission_bio') or '').strip():
+            continue
+        person = people.get(str(candidate.get('name') or '').casefold(), {})
+        ids = [p['matter_id'] for p in candidate.get('finale_proofs') or []] or [
+            s['matter_id'] for s in candidate.get('supporting_matters', [])[:PRESENTED_PROOFS]]
+        sources = [person] + [register[m] for m in ids if m in register]
+        kept.append({'id': f'finale:{i}:b9', 'field': f'candidates/{i}/submission_bio', 'sources': sources,
+                     'instruction': FINALE_B9_REVIEW + str(candidate.get('name')), 'output_scope': 'submission'})
+        if candidate.get('recommendation') == 'present':
+            kept.append({'id': f'finale:{i}:audit', 'field': 'leadership', 'sources': sources, 'output_scope': 'audit',
+                         'instruction': 'The Audit argument for ' + str(candidate.get('name')) + ' agrees with their B9 and never contradicts it: '
+                                        'same role, same proofs and results; the Audit may add internal gaps and other mandates. B9: '
+                                        + str(candidate.get('submission_bio'))})
+    core = [register[d['matter_id']] for d in strategy.get('matters', []) if d.get('disposition') == 'core' and d['matter_id'] in register]
+    kept.append({'id': 'finale:c2', 'field': 'c2', 'sources': core, 'instruction': FINALE_C2_REVIEW, 'output_scope': 'submission'})
+    return kept
+
+
+def reviewed_later(path):
+    """Before the final stage the field review skips what the final stage rewrites."""
+    return enabled() and (path == 'c2' or path.endswith('/submission_bio'))

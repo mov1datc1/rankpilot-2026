@@ -76,7 +76,8 @@ class Finale(unittest.TestCase):
     def test_one_call_per_presented_b9_one_for_the_team_one_c2_and_no_model_check(self):
         log = []
         development, report = finale.build(self.state(), fake(log))
-        self.assertEqual([n for n, _ in log], ['FinaleBio', 'TeamProfiles', 'FinaleC2'])
+        self.assertEqual(sorted(n for n, _ in log[:2]), ['FinaleBio', 'TeamProfiles'])  # written together
+        self.assertEqual([n for n, _ in log[2:]], ['FinaleC2'])  # after the B9s
         self.assertEqual(report['rewrites'], [])
         self.assertEqual(development['candidates'][1]['submission_bio'], 'Bruno Lima is an associate.')
         self.assertEqual(development['c2'], 'The coverage does not reflect our controversy work.')
@@ -132,6 +133,106 @@ class Finale(unittest.TestCase):
             return value, trace
         development, _ = finale.build(self.state(), invoke)
         self.assertEqual(development['candidates'][0]['submission_bio'], 'Ana Ruiz Soto led the refund claim. She won the appeal.')
+
+
+class Graph(unittest.TestCase):
+    """The final stage inside the graph: writer node, review obligations, model per section."""
+
+    def setUp(self):
+        import os
+        self.env = dict(os.environ)
+        os.environ['RANKPILOT_FINALE'] = '1'
+
+    def tearDown(self):
+        import os
+        os.environ.clear(); os.environ.update(self.env)
+
+    def state(self, **extra):
+        import copy
+        return {'package': copy.deepcopy(PACKAGE), 'strategy': {'matters': [{'matter_id': m, 'disposition': 'core'} for m in ('m1', 'm2', 'm3', 'm4')]},
+                'development': copy.deepcopy(DEVELOPMENT), 'trace': [{'role': 'development'}], **extra}
+
+    def test_the_writer_node_writes_b9_and_c2_first_and_the_audit_reads_them(self):
+        from unittest import mock
+        from core import review_graph
+        seen = {}
+        def audit(state):
+            seen['bio'] = state['development']['candidates'][0]['submission_bio']
+            return {'letter': {'leadership': 'ok'}, 'trace': list(state['trace']) + [{'role': 'writer'}], 'errors': []}
+        def invoke(state, role, schema, task, payload):
+            value, _ = fake([])(state, role, schema, task, payload)
+            return value, list(state.get('trace', [])) + [{'role': role, 'schema': schema.__name__}]
+        with mock.patch.object(review_graph, 'writer', audit), mock.patch.object(finale, 'graph_invoke', invoke):
+            result = review_graph.create_review_graph().invoke({**self.state(), 'operation': 'writer'})
+        self.assertEqual(seen['bio'], 'Ana Ruiz Soto heads the practice.')
+        self.assertEqual(result['development']['finale_version'], finale.VERSION)
+        self.assertEqual(result['development']['c2'], 'The coverage does not reflect our controversy work.')
+        self.assertEqual([t.get('schema') for t in result['trace'][1:4]].count('FinaleBio'), 1)
+        self.assertEqual(result['trace'][-1]['role'], 'writer')  # the Audit after the final stage, every call costed
+
+    def test_off_by_default_and_never_on_a_letter_repair_or_twice(self):
+        import os
+        self.assertTrue(finale.due(self.state()))
+        self.assertFalse(finale.due(self.state(letter={'leadership': 'x'})))
+        done = self.state(); done['development']['finale_version'] = finale.VERSION
+        self.assertFalse(finale.due(done))
+        os.environ.pop('RANKPILOT_FINALE')
+        self.assertFalse(finale.due(self.state()))
+
+    def test_the_final_judge_checks_b9_and_c2_against_the_final_contract_not_the_inventory(self):
+        from core.editorial_case import obligations
+        state = self.state()
+        development, _ = finale.build(state, fake([]))
+        found = obligations(state['package'], state['strategy'], development)
+        b9 = [o['id'] for o in found if o['field'].endswith('/submission_bio')]
+        self.assertIn('finale:0:b9', b9)
+        self.assertFalse([i for i in b9 if i.split(':')[0] in ('personal_case', 'depth', 'profile', 'candidate')], b9)
+        self.assertEqual([o['id'] for o in found if o['field'] == 'c2'], ['finale:c2'])
+        self.assertIn('finale:0:audit', [o['id'] for o in found if o['field'] == 'leadership'])
+        self.assertIn('head:0:b9', b9)  # a confirmed department head is a fact, still checked
+
+    def test_before_the_final_stage_the_field_review_skips_what_it_rewrites(self):
+        import os
+        self.assertTrue(finale.reviewed_later('candidates/0/submission_bio'))
+        self.assertTrue(finale.reviewed_later('c2'))
+        self.assertFalse(finale.reviewed_later('b10'))
+        os.environ.pop('RANKPILOT_FINALE')
+        self.assertFalse(finale.reviewed_later('c2'))
+
+    def test_a_section_can_be_routed_to_claude(self):
+        import os
+        from unittest import mock
+        os.environ['RANKPILOT_FINALE_C2_MODEL'] = 'claude-sonnet-5-5'
+        with mock.patch('utils.anthropic_role.invoke_claude', return_value=({'reconsideration': 'r', 'c2': 'c'}, [])) as claude, \
+             mock.patch('core.review_graph.invoke_role', return_value=({}, [])) as openai:
+            finale.graph_invoke({}, 'development', finale.FinaleC2, 'task', {})
+            finale.graph_invoke({}, 'development', finale.FinaleBio, 'task', {})
+        self.assertEqual(claude.call_args.args[-1], 'claude-sonnet-5-5')
+        self.assertEqual(openai.call_count, 1)  # B9 stays on the graph's model
+
+    def test_the_claude_call_sends_the_same_prompt_and_records_usage_and_cost(self):
+        import sys, types
+        from unittest import mock
+        sent = {}
+        class Stream:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def get_final_message(self):
+                return types.SimpleNamespace(usage=types.SimpleNamespace(input_tokens=1000, output_tokens=500), model='claude-sonnet-5-5',
+                                             stop_reason='end_turn', id='msg_1',
+                                             content=[types.SimpleNamespace(type='text', text='{"reconsideration": "r", "c2": "c"}')])
+        class Client:
+            def __init__(self, **kw):
+                self.beta = types.SimpleNamespace(messages=types.SimpleNamespace(stream=lambda **kw: sent.update(kw) or Stream()))
+        fake_sdk = types.SimpleNamespace(Anthropic=Client)
+        from utils.anthropic_role import invoke_claude
+        with mock.patch.dict(sys.modules, {'anthropic': fake_sdk}):
+            value, trace = invoke_claude({'trace': []}, 'development', finale.FinaleC2, 'TASK X', {'a': 1}, 'claude-sonnet-5-5')
+        self.assertEqual(value, {'reconsideration': 'r', 'c2': 'c'})
+        self.assertIn('TASK X', sent['system'])
+        self.assertEqual(sent['output_config']['format']['type'], 'json_schema')
+        self.assertEqual(trace[-1]['usage']['input_tokens'], 1000)
+        self.assertAlmostEqual(trace[-1]['cost_usd'], 0.007)
 
 
 if __name__ == '__main__':

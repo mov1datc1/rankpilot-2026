@@ -298,6 +298,8 @@ def obligations(package, strategy, proposal):
             add(f'editorial:shared_category:{i}','leadership',
                 [p for p in package.get('lawyers',[]) if identity(p.get('name') or p.get('fullName'))==identity(candidate.get('name'))],
                 'The internal Audit and Submission must execute ONE current nomination/category decision. Do not qualify a different label in Audit while leaving it asserted in the Submission. Compare this exact structured decision and explain source-supported uncertainty consistently: '+str({k:candidate.get(k) for k in ('name','recommendation','suggested_ranking','category_missing_criterion','recommended_action')}))
+    from core import finale
+    result=finale.obligations(package,strategy,proposal,result,register)
     verified=set(package.get('_verified_field_obligations',[]))
     return [item for item in result if item['id'] not in verified]
 
