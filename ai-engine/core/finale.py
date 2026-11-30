@@ -383,9 +383,9 @@ def build(state, invoke):
 # ---------------------------------------------------------------- the graph
 
 def enabled():
-    """RANKPILOT_FINALE=1 turns the final stage on (default off until accepted)."""
+    """On by default since v1.0.131; RANKPILOT_FINALE=off returns to the construction-era B9/C2."""
     import os
-    return os.environ.get('RANKPILOT_FINALE', '').strip().lower() in ('1', 'true', 'on')
+    return os.environ.get('RANKPILOT_FINALE', 'on').strip().lower() not in ('0', 'false', 'off')
 
 
 def section_model(schema):

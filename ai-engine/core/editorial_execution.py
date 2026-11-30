@@ -80,7 +80,8 @@ def personal_case_errors(package,candidate,strategy=None):
         errors.extend(participation_errors(package,strategy,candidate))
     return errors
 
-def institutional_errors(proposal):
+def institutional_errors(proposal, final_stage=None):
+    if final_stage is None:final_stage=bool(proposal.get('finale_version'))
     expected=set(range(len(proposal.get('case_plan',{}).get('institutional_arguments',[]))))
     links=proposal.get('institutional_execution',[]);ids=[link.get('argument_index') for link in links]
     errors=[]
@@ -91,6 +92,7 @@ def institutional_errors(proposal):
     for index,link in enumerate(links):
         b,c=norm(link.get('b10_quote')),norm(link.get('c2_quote'))
         for field,quote in (('b10',b),('c2',c)):
+            if final_stage and field=='c2':continue  # the final stage rewrote C2
             if not quote or quote not in norm(proposal.get(field)):
                 errors.append('La prueba de ejecución institucional debe citar su propio campo B10/C2. '
                               f'institutional_execution/{index}/{field}_quote={link.get(field+"_quote")!r}; '
@@ -99,10 +101,11 @@ def institutional_errors(proposal):
             errors.append('C2 debe argumentar la cobertura solicitada, no copiar el párrafo de B10.')
     return errors
 
-def execution_errors(package,proposal,strategy=None):
+def execution_errors(package,proposal,strategy=None,final_stage=None):
+    if final_stage is None:final_stage=bool(proposal.get('finale_version'))
     if proposal.get('execution_contract')!=EXECUTION_CONTRACT:return []
-    errors=institutional_errors(proposal)
-    for c in proposal.get('candidates',[]):
+    errors=institutional_errors(proposal,final_stage)
+    for c in ([] if final_stage else proposal.get('candidates',[])):
         errors.extend('Caso personal B9: '+str(c.get('name'))+': '+e for e in personal_case_errors(package,c,strategy))
     from core.contextual_financial_evidence import missing_contextual_amounts
     register={m['id']:m for m in package.get('matters',[])}

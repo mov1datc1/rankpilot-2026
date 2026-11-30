@@ -219,10 +219,13 @@ def repair_targets(package, strategy, proposal):
         person=roster.get(_norm(candidate.get('name')), {})
         from core.candidate_evidence import profile_units, profile_errors, category_error
         anchor=primary_lead_anchor(package,strategy,candidate)
-        profile_faults=profile_errors(person,candidate,package)
+        # v1.0.131: after the final stage the construction's B9 bindings no longer
+        # describe the text; only the category and the support remain checked here.
+        final=bool(proposal.get('finale_version'))
+        profile_faults=[] if final else profile_errors(person,candidate,package)
         from core.personal_quality import personal_quality_errors
         quality_faults=[e for e in personal_quality_errors(package,strategy,proposal) if e.startswith(f'Calidad personal candidates/{i}:')]
-        linked_fault=personal_case_errors(package,candidate,strategy) if proposal.get('execution_contract')==EXECUTION_CONTRACT else []
+        linked_fault=personal_case_errors(package,candidate,strategy) if proposal.get('execution_contract')==EXECUTION_CONTRACT and not final else []
         if proposal.get('version')=='editorial-development-v4' and (profile_faults or category_error(candidate) or linked_fault or quality_faults):
             add(f'candidates/{i}',candidate,'Account for every original profile credential alongside mandate evidence; retain material career/office facts or justify a genuine omission. Develop distinct personally attributed contributions in B9 and bind submission_case_coverage to its own sources and actual bio passages. Specify a concrete category or Category pending with the exact missing criterion and action. Preserve source, identity, permissions and supported attribution.',{**candidate_evidence(candidate,person),'profile_units':profile_units(person)})
             from core.personal_quality import required_personal_matters
@@ -253,7 +256,7 @@ def repair_targets(package, strategy, proposal):
                 target['mutable_fields']=['submission_bio','profile_coverage','submission_case_coverage']
                 target['problem']='Repair only this BIO and its keyed output quotations. Every original profile unit, personal source binding, supporting mandate, identity, recommendation and category is already valid and read-only. Restore material credentials and legal contributions faithfully where the BIO omits them, and copy actual BIO passages into the corresponding output references. Never substitute an unrelated matching quote to hide missing substance.'
             from core.biography_depth import biography_depth_errors
-            depth_faults=[f'Calidad personal candidates/{i}: '+e for e in biography_depth_errors(package,proposal,i)]
+            depth_faults=[] if final else [f'Calidad personal candidates/{i}: '+e for e in biography_depth_errors(package,proposal,i)]
             if depth_faults and quality_faults == depth_faults and not profile_faults and not linked_fault and not category_error(candidate):
                 targets[f'candidates/{i}']['mutable_fields']=['submission_bio','profile_coverage','submission_case_coverage','biography_depth']
                 targets[f'candidates/{i}']['problem']+=' Only depth and output wording/bindings are editable. Preserve nomination, category, every original profile unit and mandate binding; do not downgrade the nomination to evade depth.'
@@ -621,8 +624,9 @@ def repair_development(state, proposal, targets):
     people={str(p.get('name') or p.get('fullName')):p for p in state['package'].get('lawyers',[])}
     for i,candidate in enumerate(fixed.get('candidates',[])):
         path=f'candidates/{i}'
-        profile=profile_errors(people.get(candidate.get('name'),{}),candidate,state['package'])
-        personal=personal_case_errors(state['package'],candidate,state['strategy']) if fixed.get('execution_contract')==EXECUTION_CONTRACT else []
+        final=bool(fixed.get('finale_version'))  # v1.0.131: no construction bindings after the final stage
+        profile=[] if final else profile_errors(people.get(candidate.get('name'),{}),candidate,state['package'])
+        personal=personal_case_errors(state['package'],candidate,state['strategy']) if fixed.get('execution_contract')==EXECUTION_CONTRACT and not final else []
         # Use the same eligibility as initial repair. Output proof failures can
         # coexist with invalid source/category evidence; freezing those fields
         # would make a valid recovery impossible.

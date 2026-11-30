@@ -78,7 +78,9 @@ def own_directory_commentary(name, literal, package):
     return False
 
 
-def personal_quality_errors(package, strategy, proposal):
+def personal_quality_errors(package, strategy, proposal, final_stage=None):
+    if final_stage is None:
+        final_stage = bool(proposal.get('finale_version'))
     if proposal.get('personal_quality_contract') != PERSONAL_QUALITY_CONTRACT:
         return []
     from core.role_evidence import identity
@@ -88,11 +90,14 @@ def personal_quality_errors(package, strategy, proposal):
     errors = []
     for index, candidate in enumerate(proposal.get('candidates', [])):
         prefix = f'Calidad personal candidates/{index}: '
-        from core.biography_depth import biography_depth_errors
-        errors.extend(prefix + error for error in biography_depth_errors(package, proposal, index))
         required = required_personal_matters(package, strategy, candidate)
         linked = {link.get('matter_id') for link in candidate.get('submission_case_coverage', [])}
-        if set(required) - linked:
+        # v1.0.131: a final-stage B9 proves the case with at most three mandates;
+        # depth and every-mandate coverage belong to the construction-era B9.
+        if not final_stage:
+            from core.biography_depth import biography_depth_errors
+            errors.extend(prefix + error for error in biography_depth_errors(package, proposal, index))
+        if not final_stage and set(required) - linked:
             errors.append(prefix + 'B9 omite trabajo material personalmente atribuido: ' + ', '.join(mid for mid in required if mid not in linked))
         if len(candidate.get('submission_bio', '').split()) > 1000:
             errors.append(prefix + 'B9 excede 1.000 palabras; condensar repeticiones conservando contribuciones y credenciales.')

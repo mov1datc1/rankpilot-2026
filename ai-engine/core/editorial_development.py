@@ -356,7 +356,9 @@ def development_errors(package, strategy, proposal):
         category_problem=category_error(candidate) if proposal.get('version')==DEVELOPMENT_VERSION else None
         if category_problem:
             errors.append(category_problem+': '+str(candidate.get('name')))
-        if proposal.get('version')==DEVELOPMENT_VERSION:
+        if proposal.get('version')==DEVELOPMENT_VERSION and not proposal.get('finale_version'):
+            # v1.0.131: the final stage rewrites B9 from the decided case; the
+            # construction's literal profile quotes no longer describe its text.
             errors.extend('Perfil B9: '+str(candidate.get('name'))+': '+e for e in profile_errors(person,candidate,package))
         support=candidate.get('supporting_matters',[])
         support_ids=[item.get('matter_id') for item in support]
@@ -391,8 +393,14 @@ def development_errors(package, strategy, proposal):
         if not item.get('incremental_contribution') or not item.get('tradeoff'):errors.append('Comparación sin contribución incremental y contrapartida.')
     if proposal.get('version') in ('editorial-development-v3', DEVELOPMENT_VERSION):
         errors.extend(case_errors(package, strategy, proposal))
+    # v1.0.131: after the final stage, B9 and C2 are checked against ITS contract
+    # (code findings in core/finale.py and the finale:* obligations of the final
+    # judge), not against the construction's literal bindings into the old text.
     errors.extend(execution_errors(package,proposal,strategy))
     errors.extend(personal_quality_errors(package,strategy,proposal))
+    if proposal.get('finale_version'):
+        from core.finale import code_findings
+        errors.extend('Etapa final '+key+': '+fault for key,faults in code_findings(package,strategy,proposal).items() for fault in faults)
     return errors
 
 

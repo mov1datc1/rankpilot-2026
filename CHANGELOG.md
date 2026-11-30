@@ -1,4 +1,4 @@
-## 1.0.131: cleanup of code that no longer runs, and a final stage that writes B9 and C2 from the finished case (prototype, not yet connected)
+## 1.0.131: cleanup of code that no longer runs, and a final stage that writes B9 and C2 from the finished case, on by default
 
 **Diagnosis across 17 saved runs (five practices, several firms).**
 - Writing every section costs 0.4-1.5 USD per case. Field review plus repair costs 0.4-4.7 USD, 55-65 % of the case.
@@ -15,17 +15,29 @@
 - The documentation of the retired flow.
 - Tests of removed code are dropped; every test of live code stays.
 
-**Final stage (`core/finale.py`, not yet called by the graph).**
-- B9 and C2 are written last, from the decided case, the finished work highlights and B10.
-- A presented lawyer's B9 makes the individual case with at most three of their own mandates as proofs, led work first.
-- The lawyers not presented get short factual profiles in one call.
-- C2 receives B10 and the B9s as text already said.
+**Final stage (`core/finale.py`, on by default; `RANKPILOT_FINALE=off` returns to the previous path).**
+- B9 and C2 are written last, in the writer node, from the decided case, the finished work highlights and B10. The Audit then reads them.
+- A presented lawyer's B9 makes the individual case with at most three of their own mandates as proofs, led work first. The B9s and the profiles of lawyers not presented are written in parallel; C2 follows and receives B10 and the B9s as text already said.
 - Confidential client names and figures are withheld from every writer input in code.
-- One editorial check against the owner's criteria; at most one rewrite of a section that fails.
-- Estimated first pass: 0.19-0.28 USD per case.
-- It is validated by a paid A/B on saved runs before it replaces the current B9/C2 path and its review obligations.
+- Checks in code only, since a model check failed sound sections and its rewrites erased substance:
+  - confidential names and figures;
+  - a B9 that narrates its own argument;
+  - a C2 that asks for a band or a movement ("presented as Entry-band candidates", "reconsideration of ... position"). A positioning stated as the conclusion of the evidence stays valid.
+  - At most one rewrite of a section that fails. Internal proof labels are stripped.
+- C2 never states an unverified directory table or coverage as fact.
+- The field review no longer reviews or repairs B9 and C2 before the stage rewrites them.
+- The final judge checks the stage's contract:
+  - `finale:{i}:b9`: supported facts, at most three proofs, no demand for other mandates;
+  - `finale:{i}:audit`: the Audit agrees with the B9;
+  - `finale:c2`.
+  - These replace the inventory obligations (`personal_case`, `depth`, `profile`, `b9_audit_consistency`, the per-argument C2). The confirmed department head is still checked.
+- Development validation, repair targeting and B9 acceptance no longer require the construction's literal profile, personal and C2 quotes in the rewritten text. The stage's code findings are release errors instead.
+- Each section can use its own model (`RANKPILOT_FINALE_C2_MODEL`, `RANKPILOT_FINALE_B9_MODEL`). A `claude-*` value goes through `utils/anthropic_role.py`, with the same prompt, strict JSON output, and usage and cost in the trace. The default is the graph's model.
+- Paid evidence on saved runs: Claude Opus won C2 in 7 of 7 blind pairwise judgments; the graph's model won the B9. In a graph probe, the presented B9s passed the final judge with no defect.
 
-## 1.0.130: the plan decides each lawyer's proof of each mandate; B9 and C2 cite it
+**Audit.**
+- The shared-decision Audit has one required slot per additional matter leader, rendered under "Otros líderes de asunto evaluados internamente". Its schema previously had no place for them.
+ plan decides each lawyer's proof of each mandate; B9 and C2 cite it
 
 The 1.0.129 checks did not stop B9 from re-telling the matters. Three paid passes on the saved Public Law run found three ways around surface rules:
 - first the team or the matter as the subject of each sentence;

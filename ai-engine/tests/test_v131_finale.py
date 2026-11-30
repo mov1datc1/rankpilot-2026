@@ -182,13 +182,14 @@ class Graph(unittest.TestCase):
         self.assertEqual([t.get('schema') for t in result['trace'][1:4]].count('FinaleBio'), 1)
         self.assertEqual(result['trace'][-1]['role'], 'writer')  # the Audit after the final stage, every call costed
 
-    def test_off_by_default_and_never_on_a_letter_repair_or_twice(self):
+    def test_on_by_default_switchable_off_and_never_on_a_letter_repair_or_twice(self):
         import os
+        os.environ.pop('RANKPILOT_FINALE')
         self.assertTrue(finale.due(self.state()))
         self.assertFalse(finale.due(self.state(letter={'leadership': 'x'})))
         done = self.state(); done['development']['finale_version'] = finale.VERSION
         self.assertFalse(finale.due(done))
-        os.environ.pop('RANKPILOT_FINALE')
+        os.environ['RANKPILOT_FINALE'] = 'off'
         self.assertFalse(finale.due(self.state()))
 
     def test_the_final_judge_checks_b9_and_c2_against_the_final_contract_not_the_inventory(self):
@@ -208,7 +209,7 @@ class Graph(unittest.TestCase):
         self.assertTrue(finale.reviewed_later('candidates/0/submission_bio'))
         self.assertTrue(finale.reviewed_later('c2'))
         self.assertFalse(finale.reviewed_later('b10'))
-        os.environ.pop('RANKPILOT_FINALE')
+        os.environ['RANKPILOT_FINALE'] = 'off'
         self.assertFalse(finale.reviewed_later('c2'))
 
     def test_a_section_can_be_routed_to_claude(self):
@@ -245,6 +246,28 @@ class Graph(unittest.TestCase):
         self.assertEqual(sent['output_config']['format']['type'], 'json_schema')
         self.assertEqual(trace[-1]['usage']['input_tokens'], 1000)
         self.assertAlmostEqual(trace[-1]['cost_usd'], 0.007)
+
+
+
+class Validation(unittest.TestCase):
+    """After the final stage, B9/C2 are validated against its contract, not the construction's quotes."""
+
+    def test_the_c2_quote_of_the_construction_no_longer_binds_a_rewritten_c2(self):
+        from core.editorial_execution import institutional_errors
+        proposal = {'case_plan': {'institutional_arguments': [{}]}, 'b10': 'Delta Legal is known for tax controversy.',
+                    'c2': 'The coverage does not reflect our controversy work.',
+                    'institutional_execution': [{'argument_index': 0, 'b10_quote': 'Delta Legal is known for tax controversy.', 'c2_quote': 'an old C2 passage'}]}
+        self.assertTrue(any('c2_quote' in e for e in institutional_errors(proposal)))
+        self.assertEqual(institutional_errors({**proposal, 'finale_version': finale.VERSION}), [])
+        broken = {**proposal, 'finale_version': finale.VERSION, 'institutional_execution': [{'argument_index': 0, 'b10_quote': 'gone', 'c2_quote': ''}]}
+        self.assertTrue(any('b10_quote' in e for e in institutional_errors(broken)))  # B10 is still bound
+
+    def test_final_stage_code_findings_are_release_errors(self):
+        from core.editorial_development import development_errors
+        development = {**DEVELOPMENT, 'finale_version': finale.VERSION, 'c2': 'Our work is broad.\n\nIt supports a move up one band.'}
+        errors = development_errors(PACKAGE, {'matters': []}, development)
+        self.assertTrue(any(e.startswith('Etapa final C2') for e in errors), errors)
+        self.assertFalse([e for e in errors if e.startswith(('Perfil B9', 'Caso personal B9'))])
 
 
 if __name__ == '__main__':

@@ -57,15 +57,31 @@ def active(state):
     return development.get('construction_contract')=='editorial-construction-v1' and bool(development.get('candidates'))
 
 
+def _leaders(state):
+    """Further matter leaders outside the roster (v1.0.131: the schema had no slot for them,
+    so this Audit could not assess them and the final judge failed leader:{i})."""
+    from core.editorial_case import additional_leaders
+    try:
+        return additional_leaders(state.get('package') or {}, state.get('strategy') or {})
+    except (KeyError, TypeError):
+        return []
+
+
 def letter_contract(state, base):
     if not active(state):return base
     candidates=state['development']['candidates']
-    leadership=create_model('IndividualAuditArguments',__config__=ConfigDict(extra='forbid'),**{
-        f'L{i+1:02d}':(str,Field(description='Source-grounded internal analysis for '+c['name']+
+    register={m.get('id'):m for m in (state.get('package') or {}).get('matters',[])}
+    slots={f'L{i+1:02d}':(str,Field(description='Source-grounded internal analysis for '+c['name']+
             '. Explain their distinctive own work, career credentials and evidence limits. '
             'Do not choose, restate or change their current/proposed category or nomination; '
             'the application inserts those from the shared decision. Do not duplicate its pending criterion/action.'))
-        for i,c in enumerate(candidates)})
+        for i,c in enumerate(candidates)}
+    for i,leader in enumerate(_leaders(state)):
+        clients=', '.join(str(register.get(m,{}).get('client') or '') for m in leader['matter_ids'])
+        slots[f'A{i+1:02d}']=(str,Field(description='Internal Spanish assessment (25-60 words) of '+leader['name']+
+            ', matter leader of '+clients+' outside the presented roster: their documented leadership, the explicit '
+            'internal decision not to nominate them now and the specific information that would change it. Never a public profile.'))
+    leadership=create_model('IndividualAuditArguments',__config__=ConfigDict(extra='forbid'),**slots)
     return create_model('SharedDecisionAudit',__base__=base,leadership=(leadership,...))
 
 
@@ -148,6 +164,15 @@ def project_letter(state, letter):
         if c.get('suggested_ranking')=='Category pending':
             detail+=' Criterio pendiente: '+c['category_missing_criterion']+' Acción: '+c['recommended_action']
         paragraphs.append(detail)
+    register={m.get('id'):m for m in (state.get('package') or {}).get('matters',[])}
+    leaders=[]
+    for i,leader in enumerate(_leaders(state)):
+        text=str(letter['leadership'].get(f'A{i+1:02d}') or '').strip()
+        if text:
+            clients=', '.join(str(register.get(m,{}).get('client') or '') for m in leader['matter_ids'])
+            leaders.append('— '+leader['name']+' ('+clients+'): '+text)
+    if leaders:
+        paragraphs.append('Otros líderes de asunto evaluados internamente:\n'+'\n'.join(leaders))
     return {**letter,'leadership':'\n\n'.join(paragraphs)}
 
 
