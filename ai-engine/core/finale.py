@@ -263,7 +263,11 @@ def c2_input(package, development, bios):
 NARRATED = re.compile(r"\b(?:(?:his|her|their) (?:individual )?case(?: for recognition)? rests on|case for recognition|"
                       r"evidenc(?:es|ing) (?:his|her|their)|this role places (?:him|her|them)|sole-lead responsibility)\b", re.I)
 MOVEMENT = re.compile(r"\b(?:mov(?:e|ing) up|higher band|up one band|one band or tier|promot\w+|upgrad\w+|"
-                      r"(?:Band|Tier) \d|reconsider\w*[^.]{0,60}\b(?:band|tier|ranking|position)\b)", re.I)
+                      # v1.0.131 Claude/Terra A/B: "supports reconsideration of the firm's current Band 4 position",
+                      # "X and Y are each presented as Entry-band candidates". A positioning stated as the
+                      # conclusion of the evidence ("those of a Band 1 practice") stays valid (v1.0.125).
+                      r"reconsider\w*[^.]{0,60}\b(?:band|tier|ranking|position)\b|entry[- ]band|"
+                      r"(?:is|are)\s+(?:each\s+|both\s+)?(?:presented|proposed|put\s+forward)\s+(?:as|for)\b[^.]{0,40}\b(?:band|tier|candidates?|ranking)\b)", re.I)
 # The writers see proofs as P1, P2...; the label never belongs in the submission (v1.0.131 Claude/Terra A/B).
 PROOF_LABEL = re.compile(r"\s*\((?:P\d+(?:\s*[,;/]\s*|\s+and\s+)?)+\)")
 

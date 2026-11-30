@@ -121,9 +121,11 @@ class Finale(unittest.TestCase):
 
     def test_a_c2_that_names_its_current_band_or_asks_to_reconsider_it_is_found(self):
         for c2 in ('Our team is integrated.\n\nThis capability supports reconsideration of Delta Legal’s current Band 4 position.',
-                   'Our team is integrated.\n\nThe firm sits in Tier 3 today.'):
+                   'Our team is integrated.\n\nAna Ruiz Soto and Bruno Lima are each presented as Entry-band candidates.'):
             self.assertIn('C2', finale.code_findings(PACKAGE, {}, {**DEVELOPMENT, 'c2': c2}), c2)
         self.assertNotIn('C2', finale.code_findings(PACKAGE, {}, {**DEVELOPMENT, 'c2': 'We ask the researchers to reconsider how the coverage describes our controversy work.'}))
+        # A positioning stated as the conclusion of the evidence is not a petition (v1.0.125).
+        self.assertNotIn('C2', finale.code_findings(PACKAGE, {}, {**DEVELOPMENT, 'c2': 'Our controversy work is broad.\n\nThe breadth and results of this work are those of a Band 1 practice.'}))
 
     def test_proof_labels_never_reach_the_submission(self):
         def invoke(state, role, schema, task, payload):
