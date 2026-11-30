@@ -209,11 +209,16 @@ def findings(package, strategy, development, skip_b9_c2=False):
                     if longer in sentence and HEAD_WORDS.search(sentence):
                         out.append(_finding('identity', path, f'Says {longer} heads the department, but the form names the head only as "{head["name"]}" and does not confirm it is the same person: state what {longer} leads in the mandates instead.'))
 
+    # 6a. A form's jurisdiction list is never a claim about where the work happened.
+    for i, draft in enumerate(development.get('matters', [])):
+        for fault in form_enumeration_faults(package, [draft]):
+            out.append(_finding('form', f'matters/{i}/text', fault))
+
     # 6. Contested facts: no Submission text states either version.
     for i, draft in enumerate(development.get('matters', [])):
         matter = register.get(draft.get('matter_id'), {})
         for conflict in matter.get('contested_facts') or []:
-            hits = _contested_hits(conflict, draft.get('text', ''))
+            hits = contested_terms(conflict, draft.get('text', ''))
             if hits:
                 out.append(_finding('conflict', f'matters/{i}/text', 'States a contested fact ("' + '", "'.join(hits[:3]) + '") whose two versions the source never reconciles: describe the proceeding neutrally and state neither version.'))
     return _unique(out)
@@ -235,17 +240,44 @@ def _distinct(a, b):
     return [w for w in wa if w.lower() not in lower_b]
 
 
-def _contested_hits(conflict, text):
-    """Distinctive words of BOTH versions in the text: the text adopts or combines them."""
+def contested_terms(conflict, text):
+    """Words of either version of a contested fact that the text uses (one is enough: the
+    fact sheet rule is that no Submission section states EITHER version)."""
     a, b = conflict.get('quote_a') or conflict.get('version_a'), conflict.get('quote_b') or conflict.get('version_b')
     found = []
     for mine, other in ((a, b), (b, a)):
-        hit = [w for w in _distinct(mine, other) if re.search(r'(?<!\w)' + re.escape(w) + r'(?!\w)', text, re.I)]
-        if hit:
-            found.append(hit[0])
-    # v1.0.131 final run: "within international investment law" adopted one version alone;
-    # the fact sheet rule is that no Submission section states EITHER version.
+        found += [w for w in _distinct(mine, other) if re.search(r'(?<!\w)' + re.escape(w) + r'(?!\w)', str(text or ''), re.I) and w not in found]
     return found
+
+
+_contested_hits = contested_terms
+
+
+# A form cell that lists jurisdictions ("Yes – Venezuela, Portugal, Canada, United States")
+# says which jurisdictions the matter involves, not that the work happened in each of them.
+def form_enumeration_faults(package, matters):
+    """Narrative sentences that turn the form's jurisdiction list into a claim about the work
+    (v1.0.131 final run: "advancing enforcement across Venezuela, Portugal, Canada and the
+    United States" when the narrative places the attachment proceedings in Portugal only)."""
+    register = {m.get('id'): m for m in (package or {}).get('matters', [])}
+    faults = []
+    for item in matters:
+        source = register.get(item.get('matter_id'), {})
+        cell = str(source.get('crossBorder') or source.get('cross_border') or '')
+        places = [p.strip(' .') for p in re.split(r',|\band\b|;|/', re.sub(r'^\s*(?:yes|s[ií])\s*[-–—:]\s*', '', cell, flags=re.I)) if len(p.strip(' .')) >= 3]
+        if len(places) < 3:
+            continue
+        narrative = ' '.join(str(source.get(k) or '') for k in ('summary', 'description', 'rawNotes')).replace(cell, ' ')
+        for sentence in _sentences(item.get('text')):
+            named = [p for p in places if re.search(r'(?<!\w)' + re.escape(p) + r'(?!\w)', sentence, re.I)]
+            if len(named) < 3:
+                continue
+            backed = any(sum(1 for p in named if re.search(r'(?<!\w)' + re.escape(p) + r'(?!\w)', s, re.I)) >= len(named) for s in _sentences(narrative))
+            if not backed:
+                label = source.get('client_name') or source.get('client') or item.get('matter_id')
+                faults.append(f'{label}: "{sentence[:160]}" turns the form\'s list of jurisdictions ({", ".join(places)}) into a claim about where the work happened. '
+                              'The list says which jurisdictions the matter involves: state an act only where the narrative places it.')
+    return faults
 
 
 def _requested_for(sentence, subject, package):

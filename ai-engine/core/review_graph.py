@@ -199,6 +199,15 @@ BASE += '''\nSEMANTIC CONSISTENCY: Check every client and lawyer identity across
 BASE += '\nIndividual evidence appears in ranking_verification.individuals. Only verified observations/matches establish a named lawyer ranking in their exact practice, jurisdiction and edition. Not found never means globally Unranked. A ranking the firm declares for its own lawyer is the firm\'s statement and a fact of the case: the form columns and the Audit rely on it as the firm\'s declaration; flag it only when it is presented as officially verified or when the Audit treats a declared-ranked lawyer as unranked or proposes an entry band for them. A confirmed roleResolution records a user correction for this submission period, with its source/reason; preserve the original role for traceability. Unresolved source role decisions remain explicit observations; never invent the role or declare it approved.\n'
 # v1.0.127: the judge applies the same editorial method as every writer and reviewer.
 from core import editorial_strategy as _strategy
+# v1.0.131 final run: the judge and the writers apply the same contract. The judge asked the C2 to
+# close on the objective while a writer rule forbade that closing, and the judge kept questions
+# only the firm can answer as critical defects no writer can repair (14 findings in 11 runs).
+BASE += ('\nSAME CONTRACT AS THE WRITERS: C2 closes once on the case objective stated as the conclusion the evidence '
+         'demonstrates ("... is that of a practice that belongs in the table", "... those of a Band 1 practice") and names the '
+         'lawyers the firm presents; that is the required closing, not a petition. A petition is a request ("seeks", '
+         '"should be ranked", "supports / merits / deserves recognition"). Information only the firm can supply (whether a '
+         'mandate\'s activity falls in the research period, which of two contested versions is right) that the Audit already '
+         'asks for is a warning for the user, never a critical defect of the generated text.\n')
 BASE += '\n' + _strategy.REVIEW + '\n'
 
 BASE += '\nExternal profile_research contains scoped official commentary. Compare actually retrieved peer capabilities with the submission evidence, explaining limits; do not call table-only research full calibration. Profile commentary is external context, never proof of work in uploaded matters, never publication permission for a restricted entity. Do not infer historical band movement from years ranked or treat supplied biographies as independent directory assessments. Missing retrieval is a system research limitation, not a request for the user to repair a technical failure.\n'

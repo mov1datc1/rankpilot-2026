@@ -246,22 +246,19 @@ def _modifiers(text, own, shared):
 
 def conflict_faults(package, matters):
     """A narrative that states either version of a contested fact (Public Law: the
-    forum of an arbitration given both as a treaty arbitration and as an ICC one)."""
+    forum of an arbitration given both as a treaty arbitration and as an ICC one).
+    v1.0.131: one implementation, core.fact_check.contested_terms. The former rule needed
+    two words of one version and let "international investment law" through."""
+    from core.fact_check import contested_terms
     register = {m['id']: m for m in (package or {}).get('matters', [])}
     faults = []
     for item in matters:
         source = register.get(item.get('matter_id'), {})
         label = source.get('client_name') or source.get('client') or item.get('matter_id')
-        text = _terms(item.get('text'))
         for conflict in source.get('contested_facts') or []:
-            a, b = conflict.get('quote_a', ''), conflict.get('quote_b', '')
-            own_a, own_b = _terms(a) - _terms(b), _terms(b) - _terms(a)
-            names_a, names_b = _proper(a) - _terms(b), _proper(b) - _terms(a)
-            shared = ({w.casefold() for w in WORDS.findall(a)} & {w.casefold() for w in WORDS.findall(b)}) - FUNCTION
-            used = sorted((own_a & text if len(own_a & text) >= 2 or names_a & text else set()) |
-                          (own_b & text if len(own_b & text) >= 2 or names_b & text else set()) |
-                          _modifiers(item.get('text'), own_a | own_b, shared))
+            used = contested_terms(conflict, item.get('text'))
             if used:
+                a, b = conflict.get('quote_a', ''), conflict.get('quote_b', '')
                 faults.append(f'{label}: the narrative states a contested {conflict.get("subject") or "fact"} '
                               f'(“{a[:90]}” versus “{b[:90]}”; it uses: {", ".join(used[:5])}). State neither version: '
                               'describe the uncontested work; the Audit asks the firm to confirm it.')

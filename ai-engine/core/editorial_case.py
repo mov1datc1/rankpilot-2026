@@ -311,7 +311,8 @@ def execution_output(package, proposal, letter, path):
         value=letter.get(path,'');rendered=package.get('rendered_audit')
         value=re.sub(r'\*\*([^*\n]+)\*\*|\*([^*\n]+)\*',lambda m:m.group(1) or m.group(2),str(value))
         value=re.sub(r'(?m)^\s*#{1,6}\s+','',value)
-        value=re.sub(r'\bnot_found\b','sin coincidencia exacta en la consulta',value)
+        from core.ranking_wording import visible_status
+        value=visible_status(value)
     else:
         value=proposal
         try:

@@ -1120,7 +1120,8 @@ def advance(state, invoke):
                 if sorted(m['matter_id'] for m in value['matters'])!=sorted(unit['ids']):raise ValueError('Narrative batch must cover each owned matter exactly once')
                 from core import source_reservations
                 faults=(status_faults(package,value['matters'])+matter_shape_faults(package,value['matters'])+source_reservations.matter_faults(package,value['matters'])
-                        +editorial_strategy.conflict_faults(package,value['matters'])+editorial_strategy.opening_faults(package,value['matters']))
+                        +editorial_strategy.conflict_faults(package,value['matters'])+editorial_strategy.opening_faults(package,value['matters'])
+                        +__import__('core.fact_check',fromlist=['x']).form_enumeration_faults(package,value['matters']))
                 if faults and not correcting:raise ValueError('; '.join(faults))
                 if faults:pending.setdefault('status_observations',[]).extend(faults)
                 values={m['matter_id']:m for m in value['matters']}

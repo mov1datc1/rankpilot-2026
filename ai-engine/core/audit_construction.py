@@ -170,7 +170,8 @@ def visible(text):
     """The words a reader sees in the Word file: same rules as the renderer."""
     value = re.sub(r'\*\*([^*\n]+)\*\*|\*([^*\n]+)\*', lambda m: m.group(1) or m.group(2), str(text or ''))
     value = re.sub(r'(?m)^\s*#{1,6}\s+', '', value)
-    return unicodedata.normalize('NFC', re.sub(r'\bnot_found\b', 'sin coincidencia exacta en la consulta', value))
+    from core.ranking_wording import visible_status
+    return unicodedata.normalize('NFC', visible_status(value))
 
 
 def _signature(value):
@@ -469,11 +470,8 @@ def position_statement(package, verification):
     if status in VERIFIED_STATUSES:
         return {'kind': 'verified', 'status': status, 'text': str(verification.get('message') or '').strip()}
     text = (f'Posición declarada por la firma: {declared}.' if declared else 'La firma no declaró una posición actual.')
-    if status == 'not_found':
-        text += (' La consulta acotada no encontró una coincidencia exacta en la tabla consultada; '
-                 'eso no confirma ni descarta reconocimiento en otras prácticas o ediciones.')
-    elif status:
-        text += ' La posición no está verificada contra la tabla oficial.'
+    from core.ranking_wording import firm_check
+    text += firm_check(status)
     return {'kind': 'declared', 'status': status or 'not_checked', 'text': text}
 
 

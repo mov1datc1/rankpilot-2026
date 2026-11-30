@@ -218,6 +218,64 @@ class TemporalPolicy(unittest.TestCase):
         self.assertEqual(out['defects'][0]['severity'], 'critical')
 
 
+class ClosedPoints(unittest.TestCase):
+    """v1.0.131: the open points of the root-cause inventory, closed in code."""
+
+    def test_a_form_jurisdiction_list_never_becomes_a_claim_about_the_work(self):
+        package = {'matters': [{'id': 'm1', 'client': 'Omega Retail', 'crossBorder': 'Yes – Norland, Sudria, Westmark, Eastvale',
+                                'summary': 'Omega Retail obtained an award. Attachment proceedings followed in Sudria.'}]}
+        bad = [{'matter_id': 'm1', 'text': 'The firm advanced enforcement across Norland, Sudria, Westmark and Eastvale.'}]
+        self.assertTrue(fact_check.form_enumeration_faults(package, bad))
+        good = [{'matter_id': 'm1', 'text': 'The firm advised on attachment proceedings in Sudria.'}]
+        self.assertEqual(fact_check.form_enumeration_faults(package, good), [])
+        backed = dict(package); backed['matters'] = [{**package['matters'][0], 'summary': 'Proceedings ran in Norland, Sudria, Westmark and Eastvale.'}]
+        self.assertEqual(fact_check.form_enumeration_faults(backed, bad), [])
+
+    def test_one_contested_fact_rule_for_the_writer_check_and_the_fact_check(self):
+        from core import editorial_strategy
+        conflict = {'subject': 'forum', 'quote_a': 'a treaty arbitration under investment agreements', 'quote_b': 'an arbitration at the ICC in Paris'}
+        package = {'matters': [{'id': 'm1', 'client': 'Omega Retail', 'contested_facts': [conflict]}]}
+        text = 'The dispute raised questions of international investment law.'
+        self.assertTrue(editorial_strategy.conflict_faults(package, [{'matter_id': 'm1', 'text': text}]))
+        self.assertEqual(fact_check.contested_terms(conflict, text), ['investment'])
+
+    def test_the_audit_states_the_firm_s_declaration_not_a_generated_label(self):
+        state = {'package': {'lawyers': [{'name': 'Ana Ruiz Soto', 'current_ranking': 'Ranked'}], 'matters': [],
+                             'ranking_verification': {'individuals': [{'lawyer_name': 'Ana Ruiz Soto', 'status': 'unavailable'}]}}}
+        from core.ranking_wording import current_position, declared
+        self.assertEqual(declared(state['package'], 'Ana Ruiz Soto'), 'Ranked')
+        self.assertIn('la firma lo declara rankeado', current_position(declared(state['package'], 'Ana Ruiz Soto'), 'unavailable'))
+        self.assertNotIn('sin ranking declarado', current_position('Ranked', 'unavailable'))
+
+    def test_the_judge_has_the_writers_c2_closing_and_open_question_rules(self):
+        from core import review_graph
+        self.assertIn('SAME CONTRACT AS THE WRITERS', review_graph.BASE)
+        self.assertIn('belongs in the table', review_graph.BASE)
+
+    def test_a_field_review_finding_on_a_stage_b9_goes_to_the_final_stage(self):
+        from core import field_review
+        development = dict(copy.deepcopy(DEVELOPMENT), finale_version=finale.VERSION)
+        defect = {'field_path': 'candidates/0/submission_bio', 'owner': 'rankpilot', 'scope': 'submission',
+                  'message': 'Clients seek his direction is not supported.', 'artifact_quote': 'Clients seek his direction'}
+        state = {'package': copy.deepcopy(PACKAGE), 'strategy': {'matters': []}, 'development': development, 'trace': [],
+                 'field_review_failures': [defect], 'field_review_attempts': {},
+                 'repair_continuation': {'version': field_review.VERSION, 'phase': 'repair', 'proposal_hash': field_review.digest(development),
+                                         'pending_groups': [['candidates/0/submission_bio']]}}
+        log = []
+        original = finale.graph_invoke
+        finale.graph_invoke = fake(log, bio='Ana Ruiz Soto leads tax controversy for Omega Retail.')
+        import core.editorial_repair as er
+        old_repairer = er.repair_rejected_development
+        er.repair_rejected_development = lambda *a, **k: self.fail('the construction-era repairer touched a final-stage B9')
+        try:
+            field_review.advance(state)
+        finally:
+            finale.graph_invoke = original
+            er.repair_rejected_development = old_repairer
+        self.assertIn('FinaleBio', [n for n, _ in log])
+        self.assertIn('Clients seek his direction is not supported.', [p for n, p in log if n == 'FinaleBio'][0]['correct_this'])
+
+
 class SameEntity(unittest.TestCase):
     def test_a_dotted_company_form_is_not_part_of_the_name(self):
         from core.client_identity import same_entity, tokens
