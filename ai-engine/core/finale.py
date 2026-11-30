@@ -295,7 +295,7 @@ MOVEMENT = re.compile(r"\b(?:mov(?:e|ing) up|higher band|up one band|one band or
                       # conclusion of the evidence ("those of a Band 1 practice") stays valid (v1.0.125).
                       # v1.0.131 final run: "is presented as an Entry-band candidate" is no longer a
                       # petition here; the C2 contract names presented lawyers and states categories once
-                      # as a conclusion (Angela, 27 Nov). A check that contradicted the task stopped the case.
+                      # as a conclusion (editorial owner, 27 Nov). A check that contradicted the task stopped the case.
                       r"reconsider\w*[^.]{0,60}\b(?:band|tier|ranking|position)\b)", re.I)
 # v1.0.131 full run: "the record supports first-time recognition" (a petition; v1.0.113 contract).
 # "supports the recognition of foreign awards" is law, not a petition: "recognition of X" only
