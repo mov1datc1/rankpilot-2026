@@ -28,7 +28,7 @@ from typing import List
 
 from pydantic import BaseModel, Field
 
-VERSION = 'finale-v3'
+VERSION = 'finale-v4'
 PRESENTED_PROOFS = 3
 TEAM_PROOFS = 2
 B9_WORDS = (150, 350)
@@ -262,7 +262,14 @@ def c2_input(package, development, bios):
 
 NARRATED = re.compile(r"\b(?:(?:his|her|their) (?:individual )?case(?: for recognition)? rests on|case for recognition|"
                       r"evidenc(?:es|ing) (?:his|her|their)|this role places (?:him|her|them)|sole-lead responsibility)\b", re.I)
-MOVEMENT = re.compile(r"\b(?:mov(?:e|ing) up|higher band|up one band|one band or tier|promot\w+|upgrad\w+)\b", re.I)
+MOVEMENT = re.compile(r"\b(?:mov(?:e|ing) up|higher band|up one band|one band or tier|promot\w+|upgrad\w+|"
+                      r"(?:Band|Tier) \d|reconsider\w*[^.]{0,60}\b(?:band|tier|ranking|position)\b)", re.I)
+# The writers see proofs as P1, P2...; the label never belongs in the submission (v1.0.131 Claude/Terra A/B).
+PROOF_LABEL = re.compile(r"\s*\((?:P\d+(?:\s*[,;/]\s*|\s+and\s+)?)+\)")
+
+
+def clean(text):
+    return PROOF_LABEL.sub('', text or '')
 
 
 def code_findings(package, strategy, development):
@@ -307,7 +314,7 @@ def build(state, invoke):
         payload = mask(bio_input(package, development, candidates[i]), withheld)
         task = B9_TASK.format(low=B9_WORDS[0], high=B9_WORDS[1])
         value, _ = _run(invoke, state, 'bio', FinaleBio, task, payload)
-        candidates[i] = {**candidates[i], 'submission_bio': value['submission_bio'], 'finale_argument': value.get('argument', ''),
+        candidates[i] = {**candidates[i], 'submission_bio': clean(value['submission_bio']), 'finale_argument': value.get('argument', ''),
                          'finale_proofs': [p for p in payload['proofs'] if p['id'] in (value.get('proofs_used') or [])]}
         report['calls'].append(f'B9:{candidates[i]["name"]}')
     if team:
@@ -316,12 +323,12 @@ def build(state, invoke):
         written = {p['name']: p['submission_bio'] for p in value.get('profiles', [])}
         for i in team:
             if written.get(candidates[i]['name']):
-                candidates[i] = {**candidates[i], 'submission_bio': written[candidates[i]['name']]}
+                candidates[i] = {**candidates[i], 'submission_bio': clean(written[candidates[i]['name']])}
         report['calls'].append('team profiles')
     bios = {c['name']: c.get('submission_bio', '') for c in candidates}
     c2_payload = mask(c2_input(package, development, bios), withheld)
     value, _ = _run(invoke, state, 'institutional', FinaleC2, C2_TASK, c2_payload)
-    development['c2'] = value['c2']
+    development['c2'] = clean(value['c2'])
     development['finale_reconsideration'] = value.get('reconsideration', '')
     report['calls'].append('C2')
     # Only exact code postconditions buy a rewrite (v1.0.131 A/B: a model check failed
@@ -334,7 +341,7 @@ def build(state, invoke):
         if key == 'C2':
             payload = {**c2_payload, 'previous_draft': development['c2'], 'correct_this': defect}
             value, _ = _run(invoke, state, 'institutional', FinaleC2, C2_TASK, payload)
-            development['c2'] = value['c2']
+            development['c2'] = clean(value['c2'])
         else:
             name = key[3:]
             i = next((j for j, c in enumerate(candidates) if c['name'] == name), None)
@@ -342,7 +349,7 @@ def build(state, invoke):
                 continue  # a team profile keeps its finding as an observation
             payload = {**mask(bio_input(package, development, candidates[i]), withheld), 'previous_draft': candidates[i]['submission_bio'], 'correct_this': defect}
             value, _ = _run(invoke, state, 'bio', FinaleBio, B9_TASK.format(low=B9_WORDS[0], high=B9_WORDS[1]), payload)
-            candidates[i] = {**candidates[i], 'submission_bio': value['submission_bio']}
+            candidates[i] = {**candidates[i], 'submission_bio': clean(value['submission_bio'])}
         report['rewrites'].append(key)
     development['candidates'] = candidates
     development['finale_version'] = VERSION

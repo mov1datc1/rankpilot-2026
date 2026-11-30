@@ -118,6 +118,21 @@ class Finale(unittest.TestCase):
         found = finale.code_findings(PACKAGE, {}, {**DEVELOPMENT, 'c2': 'Our work is broad.\n\nWe respectfully request that the firm be ranked in Band 1.'})
         self.assertIn('C2', found)
 
+    def test_a_c2_that_names_its_current_band_or_asks_to_reconsider_it_is_found(self):
+        for c2 in ('Our team is integrated.\n\nThis capability supports reconsideration of Delta Legal’s current Band 4 position.',
+                   'Our team is integrated.\n\nThe firm sits in Tier 3 today.'):
+            self.assertIn('C2', finale.code_findings(PACKAGE, {}, {**DEVELOPMENT, 'c2': c2}), c2)
+        self.assertNotIn('C2', finale.code_findings(PACKAGE, {}, {**DEVELOPMENT, 'c2': 'We ask the researchers to reconsider how the coverage describes our controversy work.'}))
+
+    def test_proof_labels_never_reach_the_submission(self):
+        def invoke(state, role, schema, task, payload):
+            value, trace = fake([])(state, role, schema, task, payload)
+            if schema is finale.FinaleBio:
+                value = {**value, 'submission_bio': 'Ana Ruiz Soto led the refund claim (P3). She won the appeal (P1, P2).'}
+            return value, trace
+        development, _ = finale.build(self.state(), invoke)
+        self.assertEqual(development['candidates'][0]['submission_bio'], 'Ana Ruiz Soto led the refund claim. She won the appeal.')
+
 
 if __name__ == '__main__':
     unittest.main()
