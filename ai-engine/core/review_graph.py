@@ -1082,6 +1082,10 @@ def calibrate_verdict(verdict, package=None, strategy=None, draft_context=None):
         entity = next((m for m in (package or {}).get('matters', []) if m.get('id') == defect.get('matter_id')), {})
         target = package or {} if field == 'research_period' else entity
         missing = field in ('research_period', 'startDate', 'completionDate', 'matter_status') and not target.get(field)
+        # v1.0.131 final run: the period is known but whether this mandate's activity falls in
+        # it is not (in_research_period unknown). Only the firm can answer; the Audit asks it.
+        # A question for the user, never a defect a writer can repair (14 findings in 11 runs).
+        missing = missing or (field == 'research_period' and bool(entity) and entity.get('in_research_period') is None)
         artifact_quote = ' '.join(literal_quote(defect.get('artifact_quote')).split())
         standard_heading = bool(re.fullmatch(r'(?:(?:Confidential|Publishable) )?Work Highlights in last 12 months', artifact_quote, re.I))
         if field == 'matter_status':

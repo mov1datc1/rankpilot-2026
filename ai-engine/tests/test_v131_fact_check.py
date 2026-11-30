@@ -80,6 +80,12 @@ class Submission(unittest.TestCase):
         both = dev(matters=[{'matter_id': 'm1', 'text': 'x'}, {'matter_id': 'm3', 'text': 'A treaty arbitration followed at the ICC.'}])
         self.assertIn(('conflict', 'matters/1/text'), found(both))
 
+    def test_one_version_of_a_contested_fact_is_enough(self):
+        one = dev(matters=[{'matter_id': 'm1', 'text': 'x'}, {'matter_id': 'm3', 'text': 'The dispute raised questions of international investment law.'}])
+        self.assertIn(('conflict', 'matters/1/text'), found(one))
+        neutral = dev(matters=[{'matter_id': 'm1', 'text': 'x'}, {'matter_id': 'm3', 'text': 'The firm advised on Venezuelan law in an international arbitration.'}])
+        self.assertNotIn(('conflict', 'matters/1/text'), found(neutral))
+
     def test_b9_and_c2_are_skipped_before_the_final_stage_writes_them(self):
         d = dev(c2='The record supports first-time recognition of the practice.')
         self.assertNotIn(('petition', 'c2'), found(d, skip_b9_c2=True))
@@ -192,6 +198,24 @@ class Governs(unittest.TestCase):
             self.assertTrue(finale.governs({'finale_version': finale.VERSION}))
         finally:
             os.environ.pop('RANKPILOT_FINALE') if previous is None else os.environ.__setitem__('RANKPILOT_FINALE', previous)
+
+
+class TemporalPolicy(unittest.TestCase):
+    def test_a_mandate_whose_period_is_unknown_and_asked_in_the_audit_is_a_user_question(self):
+        from core.review_graph import calibrate_verdict
+        package = copy.deepcopy(PACKAGE)
+        package['research_period'] = {'from': '2025-11-27', 'to': '2026-11-27'}
+        package['matters'][0]['in_research_period'] = None
+        ask = 'Confirmar si el mandato de Omega Retail se realizó dentro del período de investigación.'
+        defect = {'code': 'TEMPORAL_FINDING_UNRESOLVED', 'severity': 'critical', 'field_path': 'research_period', 'matter_id': 'm1',
+                  'temporal_basis': 'missing_metadata', 'artifact_claim_kind': 'request_for_information', 'artifact_quote': ask,
+                  'source_quote': '', 'message': 'Confirmar el período.'}
+        context = {'letter': {'evidence_gaps': ask}, 'development': DEVELOPMENT}
+        out = calibrate_verdict({'defects': [defect]}, package, {}, draft_context=context)
+        self.assertEqual(out['defects'][0]['severity'], 'warning')
+        package['matters'][0]['in_research_period'] = False  # known to be outside: still the system's finding
+        out = calibrate_verdict({'defects': [dict(defect)]}, package, {}, draft_context=context)
+        self.assertEqual(out['defects'][0]['severity'], 'critical')
 
 
 class SameEntity(unittest.TestCase):

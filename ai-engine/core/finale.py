@@ -107,12 +107,16 @@ their proofs. C2 answers: what should the researcher reconsider, and why?
     C2 makes, never with their sentences. When original_c2 makes a substantive argument,
     that argument is the backbone of C2: keep its thesis and its people, and do not
     replace it with a different or minor matter.
-(d) Conclude once, at the end, as the consequence of the evidence; a presented
-    lawyer's category only as stated in decisions. Never a petition ("seeks",
-    "requests", "should be ranked"), never a band to reach or a movement ("move up",
-    "a higher band", "promotion"), never that the record supports, merits or deserves
-    recognition or inclusion, and never "first-time" or "for the first time": not even
-    in the closing sentence.
+(d) Close once, at the end, on the case's objective (objectives / requested_target),
+    stated as the conclusion the evidence demonstrates, never as a request: for a
+    practice not yet in the table, that this is the work of a practice that belongs in
+    it ("This body of work is that of a Regulatory practice that belongs in the
+    Chambers table"); for a ranked practice, the band the work demonstrates ("those of
+    a Band 1 practice"). Name the lawyers the firm presents for individual recognition
+    in that same closing, by name, never with the internal decision label of their
+    category. Never a petition ("seeks", "requests", "should be ranked", "supports /
+    merits / deserves recognition or inclusion"), never a movement ("move up", "a
+    higher band", "promotion"), never "first-time" or "for the first time".
 Usually 250 to 450 words; at most 1,000. Return the one-sentence reconsideration point
 in reconsideration (internal).'''
 
@@ -287,8 +291,10 @@ MOVEMENT = re.compile(r"\b(?:mov(?:e|ing) up|higher band|up one band|one band or
                       # v1.0.131 Claude/Terra A/B: "supports reconsideration of the firm's current Band 4 position",
                       # "X and Y are each presented as Entry-band candidates". A positioning stated as the
                       # conclusion of the evidence ("those of a Band 1 practice") stays valid (v1.0.125).
-                      r"reconsider\w*[^.]{0,60}\b(?:band|tier|ranking|position)\b|entry[- ]band|"
-                      r"(?:is|are)\s+(?:each\s+|both\s+)?(?:presented|proposed|put\s+forward)\s+(?:as|for)\b[^.]{0,40}\b(?:band|tier|candidates?|ranking)\b)", re.I)
+                      # v1.0.131 final run: "is presented as an Entry-band candidate" is no longer a
+                      # petition here; the C2 contract names presented lawyers and states categories once
+                      # as a conclusion (Angela, 27 Nov). A check that contradicted the task stopped the case.
+                      r"reconsider\w*[^.]{0,60}\b(?:band|tier|ranking|position)\b)", re.I)
 # v1.0.131 full run: "the record supports first-time recognition" (a petition; v1.0.113 contract).
 # "supports the recognition of foreign awards" is law, not a petition: "recognition of X" only
 # counts when X is the firm, the practice, its team or one of its lawyers.

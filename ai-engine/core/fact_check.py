@@ -219,13 +219,19 @@ def findings(package, strategy, development, skip_b9_c2=False):
     return _unique(out)
 
 
-STOP = set('the a an of in on at to for by with and or under from its their this that was were is are be been as into onto per applicable'.split())
+# A contested fact is a forum, a legal basis, an outcome or a date. Only the words that name
+# one of those can state a version; context words of a long quote ("major", "works") cannot.
+CONTESTED_TERMS = set(('treaty investment bilateral sovereign institutional commercial contractual constitutional administrative '
+                       'chamber commerce paris london geneva madrid miami washington hague stockholm singapore '
+                       'amparo nullity annulment enforcement settlement settled award awarded dismissed upheld granted '
+                       'denied withdrawn won lost favourable favorable unfavourable unfavorable').split())
 
 
 def _distinct(a, b):
-    words = lambda t: {w for w in re.findall(r"[A-Za-z][\w'-]+", str(t or '')) if (w.isupper() and len(w) >= 3) or (len(w) >= 5 and w.lower() not in STOP)}
-    wa, wb = words(a), words(b)
-    lower_b = {w.lower() for w in wb}
+    def terms(text):
+        words = re.findall(r"[A-Za-z][\w'-]+", str(text or ''))
+        return {w for w in words if (w.isupper() and len(w) >= 3) or w.lower() in CONTESTED_TERMS or re.fullmatch(r'(?:19|20)\d\d', w)}
+    wa, lower_b = terms(a), {w.lower() for w in terms(b)}
     return [w for w in wa if w.lower() not in lower_b]
 
 
@@ -237,7 +243,9 @@ def _contested_hits(conflict, text):
         hit = [w for w in _distinct(mine, other) if re.search(r'(?<!\w)' + re.escape(w) + r'(?!\w)', text, re.I)]
         if hit:
             found.append(hit[0])
-    return found if len(found) == 2 else []
+    # v1.0.131 final run: "within international investment law" adopted one version alone;
+    # the fact sheet rule is that no Submission section states EITHER version.
+    return found
 
 
 def _requested_for(sentence, subject, package):

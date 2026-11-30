@@ -120,9 +120,11 @@ class Finale(unittest.TestCase):
         self.assertIn('C2', found)
 
     def test_a_c2_that_names_its_current_band_or_asks_to_reconsider_it_is_found(self):
-        for c2 in ('Our team is integrated.\n\nThis capability supports reconsideration of Delta Legal’s current Band 4 position.',
-                   'Our team is integrated.\n\nAna Ruiz Soto and Bruno Lima are each presented as Entry-band candidates.'):
+        for c2 in ('Our team is integrated.\n\nThis capability supports reconsideration of Delta Legal’s current Band 4 position.',):
             self.assertIn('C2', finale.code_findings(PACKAGE, {}, {**DEVELOPMENT, 'c2': c2}), c2)
+        # v1.0.131 final run: naming the lawyers the firm presents, with their category stated once in the
+        # closing, is what the C2 contract asks for; the check must never contradict the task.
+        self.assertNotIn('C2', finale.code_findings(PACKAGE, {}, {**DEVELOPMENT, 'c2': 'Our team is integrated.\n\nAna Ruiz Soto and Bruno Lima are each presented as Entry-band candidates.'}))
         self.assertNotIn('C2', finale.code_findings(PACKAGE, {}, {**DEVELOPMENT, 'c2': 'We ask the researchers to reconsider how the coverage describes our controversy work.'}))
         # A positioning stated as the conclusion of the evidence is not a petition (v1.0.125).
         self.assertNotIn('C2', finale.code_findings(PACKAGE, {}, {**DEVELOPMENT, 'c2': 'Our controversy work is broad.\n\nThe breadth and results of this work are those of a Band 1 practice.'}))
