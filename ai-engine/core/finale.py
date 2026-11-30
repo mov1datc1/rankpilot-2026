@@ -28,7 +28,7 @@ from typing import List
 
 from pydantic import BaseModel, Field
 
-VERSION = 'finale-v5'
+VERSION = 'finale-v6'
 PRESENTED_PROOFS = 3
 TEAM_PROOFS = 2
 B9_WORDS = (150, 350)
@@ -64,6 +64,11 @@ matter, and B10 (supplied as already_said) already presents the practice.
    sentence about the person (what they did and the result or current stage). Use at
    most three proofs; never a sentence or paragraph that tells a matter, never a list
    of matters, never "was part of the team" more than once.
+   The lawyer is the subject only of their own role in the proof (role, lead): leading,
+   directing, advising. What the source says the team or the firm did (team_work: the
+   response, the arguments, the drafting) stays the team's work: "he leads the challenge,
+   in which the team argued that ...", never "he leads the challenge, advancing
+   arguments that ..." nor "he argued that ...".
 4. Career credentials (education, teaching, offices, prior posts) once, where they
    explain the expertise.
 5. End with one factual sentence on what this work shows; no superlatives, no ranking,
@@ -104,7 +109,9 @@ their proofs. C2 answers: what should the researcher reconsider, and why?
 (d) Conclude once, at the end, as the consequence of the evidence; a presented
     lawyer's category only as stated in decisions. Never a petition ("seeks",
     "requests", "should be ranked"), never a band to reach or a movement ("move up",
-    "a higher band", "promotion"), not even in the closing sentence.
+    "a higher band", "promotion"), never that the record supports, merits or deserves
+    recognition or inclusion, and never "first-time" or "for the first time": not even
+    in the closing sentence.
 Usually 250 to 450 words; at most 1,000. Return the one-sentence reconsideration point
 in reconsideration (internal).'''
 
@@ -197,8 +204,41 @@ def proofs_for(package, development, candidate, limit):
         proofs.append({'id': f'P{len(proofs) + 1}', 'matter_id': mid, 'client': _public_name(package, matter),
                        'role': role, 'lead': lead == 0,
                        'proof': clause or _first_sentences(narrative.get('text') or _source_lines(matter)),
+                       'team_work': team_work(matter),
                        'result_or_stage': (narrative.get('completion_status') or '')[:300]})
     return proofs
+
+
+# Work the source attributes to the team, the firm or "we" (v1.0.131 full run: a B9 made the
+# lead partner the author of the team's legal arguments, "advancing legal-hierarchy arguments").
+TEAM_ACT = re.compile(r"\b(?:we|our\s+(?:[\w-]+\s+){0,3}?team|the\s+(?:[\w-]+\s+){0,3}?team|the\s+firm)\s+(?:also\s+|then\s+|successfully\s+)?"
+                      r"(?:argu|advanc|draft|develop|prepar|present|submit|fil|fram|built|build|rais|assert|contend|challeng|design|analy[sz])\w*", re.I)
+# The person made the author of such work: a participle hung on their lead role, or the act with them as subject.
+AUTHORED = re.compile(r"\b(?:lead|leads|led|leading|direct\w*|head\w*|coordinat\w*|oversee\w*|oversaw|steer\w*)\b[^.;]{0,160}?,\s*"
+                      r"(?P<act>(?:advanc|argu|draft|develop|prepar|present|submitt|fil|fram|build|rais|assert|contend|design|analy[sz])ing\b[^.;,]{0,60})", re.I)
+
+
+def team_work(matter):
+    """The source's sentences where the team or the firm did the work (at most three)."""
+    out = []
+    for sentence in re.split(r'(?<=[.!?])\s+|\n+', _source_lines(matter)):
+        sentence = sentence.strip()
+        if TEAM_ACT.search(sentence) and sentence not in out:
+            out.append(' '.join(sentence.split()[:45]))
+    return out[:3]
+
+
+def authored_team_work(package, candidate):
+    """B9 clauses that make the lawyer the author of work its proofs attribute to the team."""
+    proofs = candidate.get('finale_proofs') or []
+    if not any(p.get('team_work') for p in proofs):
+        return []
+    surname = re.escape((candidate.get('name') or '').split()[-1]) if (candidate.get('name') or '').split() else None
+    own = [p for p in proofs if p.get('team_work')]
+    personal = surname and any(re.search(surname + r"\s+(?:also\s+)?(?:argu|draft|prepar|present|develop|fram)\w*", _source_lines(_matter(package, p['matter_id'])), re.I) for p in own)
+    if personal:
+        return []  # the source makes the person the author: the B9 may too
+    return [m.group('act').strip() for m in AUTHORED.finditer(candidate.get('submission_bio') or '')]
 
 
 def _profile(package, name):
@@ -268,17 +308,44 @@ def c2_input(package, development, bios):
 NARRATED = re.compile(r"\b(?:(?:his|her|their) (?:individual )?case(?: for recognition)? rests on|case for recognition|"
                       r"evidenc(?:es|ing) (?:his|her|their)|this role places (?:him|her|them)|sole-lead responsibility)\b", re.I)
 MOVEMENT = re.compile(r"\b(?:mov(?:e|ing) up|higher band|up one band|one band or tier|promot\w+|upgrad\w+|"
+                      r"first[- ]time\s+(?:recognition|rankings?|inclusion|listing|entry)|"
                       # v1.0.131 Claude/Terra A/B: "supports reconsideration of the firm's current Band 4 position",
                       # "X and Y are each presented as Entry-band candidates". A positioning stated as the
                       # conclusion of the evidence ("those of a Band 1 practice") stays valid (v1.0.125).
                       r"reconsider\w*[^.]{0,60}\b(?:band|tier|ranking|position)\b|entry[- ]band|"
                       r"(?:is|are)\s+(?:each\s+|both\s+)?(?:presented|proposed|put\s+forward)\s+(?:as|for)\b[^.]{0,40}\b(?:band|tier|candidates?|ranking)\b)", re.I)
+# v1.0.131 full run: "the record supports first-time recognition" (a petition; v1.0.113 contract).
+# "supports the recognition of foreign awards" is law, not a petition: "recognition of X" only
+# counts when X is the firm, the practice, its team or one of its lawyers.
+RECOGNITION = re.compile(r"\b(?:supports?|justif(?:y|ies)|merits?|warrants?|deserves?)\s+(?:(?:its|their|the|a|an|first[- ]time|initial|formal|individual)\s+)*"
+                         r"(?:[\w-]+(?:'s|’s)\s+)?(?:recognition|inclusion|listing|ranking)\b(?:\s+(?:of|for)\s+(?P<obj>(?:[\w’'-]+\s*){1,4}))?", re.I)
+
+
+def petitions(package, text):
+    own = [w for w in [package.get('firm_name') or ''] + [l.get('name') or '' for l in package.get('lawyers', [])] for w in w.split() if len(w) > 3]
+    own_re = re.compile(r"\b(?:practice|firm|team|department|group|us|our|it|them|him|her|" + '|'.join(map(re.escape, own)) + r")\b" if own else r"\b(?:practice|firm|team|department|group|us|our|it|them|him|her)\b", re.I)
+    return [m.group(0).strip() for m in RECOGNITION.finditer(text or '') if not m.group('obj') or own_re.search(m.group('obj'))]
+
+
 # The writers see proofs as P1, P2...; the label never belongs in the submission (v1.0.131 Claude/Terra A/B).
 PROOF_LABEL = re.compile(r"\s*\((?:P\d+(?:\s*[,;/]\s*|\s+and\s+)?)+\)")
 
 
 def clean(text):
     return PROOF_LABEL.sub('', text or '')
+
+
+def finish_bio(text, package, name):
+    """Proof labels out, then the same B9 text rules as the construction (v1.0.131 full run)."""
+    from core.prose_rules import polish_bio_text
+    return polish_bio_text(clean(text), package, name)
+
+
+def finish_c2(text, package):
+    """Proof labels out, then the same C2 rules as the construction: the final stage wrote after
+    them and "first-time recognition" came back (v1.0.119 regression, v1.0.131 full run)."""
+    from core.prose_rules import polish_institutional
+    return polish_institutional(clean(text), 'c2', package)
 
 
 def code_findings(package, strategy, development):
@@ -292,12 +359,16 @@ def code_findings(package, strategy, development):
         narrated = NARRATED.findall(candidate.get('submission_bio', '')) if candidate.get('recommendation') == 'present' else []
         if narrated:
             faults.append('B9 narrates its own argument ("' + '", "'.join(narrated[:3]) + '"): show what the lawyer does instead.')
+        authored = authored_team_work(package, candidate) if candidate.get('recommendation') == 'present' else []
+        if authored:
+            faults.append('B9 makes ' + candidate['name'] + ' the author of work the source attributes to the team ("' + '", "'.join(authored[:2])
+                          + '"): keep the lawyer as the one who leads and state that the team did that work.')
         if faults:
             found[f'B9:{candidate["name"]}'] = faults
     c2 = [f for f in public_privacy_findings(package, strategy, development) if f['path'] == 'c2']
     c2 = ['PRIVACY: C2 prints figures of confidential mandate ' + f['matter_id'] + '; state the scale qualitatively and no size for a confidential amount.' for f in c2]
     c2 += aspiration_faults(package, {'c2': development.get('c2', '')})
-    moves = MOVEMENT.findall(development.get('c2', ''))
+    moves = MOVEMENT.findall(development.get('c2', '')) + petitions(package, development.get('c2', ''))
     if moves:
         c2.append('C2 asks for a movement in the ranking ("' + '", "'.join(moves[:3]) + '"): conclude on the standing the evidence shows, never a band to reach.')
     if c2:
@@ -340,19 +411,19 @@ def build(state, invoke):
         jobs.append(lambda: _run(invoke, state, 'bio', TeamProfiles, TEAM_TASK.format(low=TEAM_WORDS[0], high=TEAM_WORDS[1]), team_payload, traces)[0])
     results = _parallel(jobs)
     for i, value in zip(presented, results):
-        candidates[i] = {**candidates[i], 'submission_bio': clean(value['submission_bio']), 'finale_argument': value.get('argument', ''),
+        candidates[i] = {**candidates[i], 'submission_bio': finish_bio(value['submission_bio'], package, candidates[i]['name']), 'finale_argument': value.get('argument', ''),
                          'finale_proofs': [p for p in bio_payloads[i]['proofs'] if p['id'] in (value.get('proofs_used') or [])]}
         report['calls'].append(f'B9:{candidates[i]["name"]}')
     if team:
         written = {p['name']: p['submission_bio'] for p in results[-1].get('profiles', [])}
         for i in team:
             if written.get(candidates[i]['name']):
-                candidates[i] = {**candidates[i], 'submission_bio': clean(written[candidates[i]['name']])}
+                candidates[i] = {**candidates[i], 'submission_bio': finish_bio(written[candidates[i]['name']], package, candidates[i]['name'])}
         report['calls'].append('team profiles')
     bios = {c['name']: c.get('submission_bio', '') for c in candidates}
     c2_payload = mask(c2_input(package, development, bios), withheld)
     value, _ = _run(invoke, state, 'institutional', FinaleC2, C2_TASK, c2_payload, traces)
-    development['c2'] = clean(value['c2'])
+    development['c2'] = finish_c2(value['c2'], package)
     development['finale_reconsideration'] = value.get('reconsideration', '')
     report['calls'].append('C2')
     # Only exact code postconditions buy a rewrite (v1.0.131 A/B: a model check failed
@@ -365,7 +436,7 @@ def build(state, invoke):
         if key == 'C2':
             payload = {**c2_payload, 'previous_draft': development['c2'], 'correct_this': defect}
             value, _ = _run(invoke, state, 'institutional', FinaleC2, C2_TASK, payload, traces)
-            development['c2'] = clean(value['c2'])
+            development['c2'] = finish_c2(value['c2'], package)
         else:
             name = key[3:]
             i = next((j for j, c in enumerate(candidates) if c['name'] == name), None)
@@ -373,7 +444,7 @@ def build(state, invoke):
                 continue  # a team profile keeps its finding as an observation
             payload = {**bio_payloads[i], 'previous_draft': candidates[i]['submission_bio'], 'correct_this': defect}
             value, _ = _run(invoke, state, 'bio', FinaleBio, task, payload, traces)
-            candidates[i] = {**candidates[i], 'submission_bio': clean(value['submission_bio'])}
+            candidates[i] = {**candidates[i], 'submission_bio': finish_bio(value['submission_bio'], package, name)}
         report['rewrites'].append(key)
     development['candidates'] = candidates
     development['finale_version'] = VERSION

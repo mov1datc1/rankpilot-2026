@@ -25,6 +25,10 @@
   - a C2 that asks for a band or a movement ("presented as Entry-band candidates", "reconsideration of ... position"). A positioning stated as the conclusion of the evidence stays valid.
   - At most one rewrite of a section that fails. Internal proof labels are stripped.
 - C2 never states an unverified directory table or coverage as fact.
+- After a local full run (one case; first pass 3.25 USD against 6.72 on 1.0.126; the judge did not approve):
+  - The stage's B9 and C2 now pass the same prose rules as the construction. The stage wrote after them, and "first-time recognition" came back in C2 (a regression of 1.0.119).
+  - The C2 check also finds a recognition petition ("the record supports recognition of the practice", "merits inclusion"). "Recognition of foreign judgments" is law, not a petition.
+  - Each B9 proof carries what the source says the team or the firm did. The B9 keeps the lawyer as the one who leads. A code check finds a B9 that makes the lawyer the author of that work ("leads the challenge, advancing arguments ...") unless the source says the lawyer did it.
 - The field review no longer reviews or repairs B9 and C2 before the stage rewrites them.
 - The final judge checks the stage's contract:
   - `finale:{i}:b9`: supported facts, at most three proofs, no demand for other mandates;

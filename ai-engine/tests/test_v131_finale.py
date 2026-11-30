@@ -146,6 +146,47 @@ class Finale(unittest.TestCase):
         log = []; finale.build(state, fake(log))
         self.assertTrue(next(p for n, p in log if n == 'FinaleC2')['coverage_verified'])
 
+    def test_the_final_c2_passes_the_construction_prose_rules_and_a_recognition_petition_buys_a_rewrite(self):
+        # v1.0.131 full run: the final C2 skipped prose_rules and "first-time recognition" came back.
+        log = []
+        def invoke(state, role, schema, task, payload):
+            value, trace = fake(log)(state, role, schema, task, payload)
+            if schema is finale.FinaleC2 and 'correct_this' not in payload:
+                value = {**value, 'c2': 'Our controversy work is broad.\n\nTaken together, the record supports first-time recognition for the practice.'}
+            if schema is finale.FinaleC2 and 'correct_this' in payload:
+                value = {**value, 'c2': 'Our controversy work is broad.\n\nIts first-time coverage should reflect the audits Ana Ruiz Soto leads.'}
+            return value, trace
+        development, report = finale.build(self.state(), invoke)
+        self.assertEqual(report['rewrites'], ['C2'])
+        self.assertIn('supports recognition for the practice', [p for n, p in log if n == 'FinaleC2'][-1]['correct_this'])
+        self.assertNotIn('first-time', development['c2'])
+
+    def test_a_recognition_petition_is_found_but_recognition_as_law_is_not(self):
+        for c2 in ('The record supports recognition of the practice.', 'Delta Legal merits inclusion in the table.',
+                   'Ana Ruiz Soto deserves individual recognition.', 'It supports first-time recognition of Delta Legal.'):
+            self.assertIn('C2', finale.code_findings(PACKAGE, {}, {**DEVELOPMENT, 'c2': c2}), c2)
+        for c2 in ('The ruling supports recognition of foreign judgments.', 'Ana Ruiz Soto obtained the recognition of a foreign arbitral award.'):
+            self.assertNotIn('C2', finale.code_findings(PACKAGE, {}, {**DEVELOPMENT, 'c2': c2}), c2)
+
+    def test_the_team_s_work_reaches_the_b9_and_a_b9_that_makes_the_lawyer_its_author_is_found(self):
+        # v1.0.131 full run: "He leads the challenge ..., advancing legal-hierarchy arguments" when the
+        # source said "Our team prepared the response" and "We argued that ...".
+        package = {**PACKAGE, 'matters': [{**m, 'summary': m['summary'] + ' Our tax team prepared the objection. We argued that the assessment was time-barred.'}
+                                          if m['id'] == 'm3' else m for m in PACKAGE['matters']]}
+        proofs = finale.proofs_for(package, DEVELOPMENT, DEVELOPMENT['candidates'][0], finale.PRESENTED_PROOFS)
+        m3 = next(p for p in proofs if p['matter_id'] == 'm3')
+        self.assertEqual(m3['team_work'], ['Our tax team prepared the objection.', 'We argued that the assessment was time-barred.'])
+        self.assertIn('team_work', finale.B9_TASK)
+        candidate = {**DEVELOPMENT['candidates'][0], 'finale_proofs': [m3],
+                     'submission_bio': 'Ana Ruiz Soto leads the refund claim of Omega Retail, arguing that the assessment was time-barred.'}
+        found = finale.code_findings(package, {}, {**DEVELOPMENT, 'candidates': [candidate]})
+        self.assertIn('the author of work the source attributes to the team', ' '.join(found['B9:Ana Ruiz Soto']))
+        right = {**candidate, 'submission_bio': 'Ana Ruiz Soto leads the refund claim of Omega Retail, in which the team argued that the assessment was time-barred.'}
+        self.assertNotIn('B9:Ana Ruiz Soto', finale.code_findings(package, {}, {**DEVELOPMENT, 'candidates': [right]}))
+        # When the source makes the lawyer the author, the B9 may too.
+        own = {**package, 'matters': [{**m, 'summary': m['summary'] + ' Ruiz Soto argued the appeal.'} if m['id'] == 'm3' else m for m in package['matters']]}
+        self.assertNotIn('B9:Ana Ruiz Soto', finale.code_findings(own, {}, {**DEVELOPMENT, 'candidates': [candidate]}))
+
 
 class Graph(unittest.TestCase):
     """The final stage inside the graph: writer node, review obligations, model per section."""
