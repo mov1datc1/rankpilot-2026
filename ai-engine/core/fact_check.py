@@ -253,7 +253,7 @@ def contested_terms(conflict, text):
 _contested_hits = contested_terms
 
 
-# A form cell that lists jurisdictions ("Yes – Venezuela, Portugal, Canada, United States")
+# A form cell that lists jurisdictions ("Yes – Norland, Sudria, Westmark, Eastvale")
 # says which jurisdictions the matter involves, not that the work happened in each of them.
 def form_enumeration_faults(package, matters):
     """Narrative sentences that turn the form's jurisdiction list into a claim about the work
