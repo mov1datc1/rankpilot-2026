@@ -349,8 +349,12 @@ def polish_proposal(package, proposal):
             result['candidates'][i] = polished
             report['fields'].append({'path': f'candidates/{i}/submission_bio', **info})
     values = {m.get('id'): str(m.get('value') or '').strip() for m in package.get('matters', [])}
+    conflicts = {m.get('id'): m.get('contested_facts') for m in package.get('matters', []) if m.get('contested_facts')}
     for i, matter in enumerate(result.get('matters', [])):
         text = strip_hedges(natural_lead(matter.get('text', '')))
+        if conflicts.get(matter.get('matter_id')):
+            from core.fact_check import neutralize_contested
+            text = neutralize_contested(text, conflicts[matter.get('matter_id')])
         if values.get(matter.get('matter_id')):
             text = drop_value_lines(text)
         if text and text != matter.get('text'):

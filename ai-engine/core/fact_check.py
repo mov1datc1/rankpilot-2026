@@ -252,6 +252,26 @@ def contested_terms(conflict, text):
 
 _contested_hits = contested_terms
 
+GENERIC_OBJECT = r'(?:law|arbitration|arbitral|proceedings?|claims?|dispute|tribunal|framework|agreements?|standards?|protection)'
+
+
+def neutralize_contested(text, conflicts):
+    """The known answer in code (v1.0.131 probe: the writer was told the exact word and wrote
+    "international investment law" again). A word of either version that only qualifies a
+    generic object is removed ("international investment law" -> "international law",
+    "treaty arbitration" -> "arbitration"); a place or institution after "at/before/in" is
+    removed with its preposition. Anything else stays for the fact check."""
+    out = str(text or '')
+    for conflict in conflicts or []:
+        for word in contested_terms(conflict, out):
+            w = re.escape(word)
+            out = re.sub(r'(?i)\b' + w + r'(?:\s*-\s*|\s+)(?=' + GENERIC_OBJECT + r'\b)', '', out)
+            out = re.sub(r'(?i)\s*,?\s*(?:seated|held|filed|filled|administered|registered)\s+(?:at|before|in)\s+(?:the\s+)?' + w + r'\b', '', out)
+            out = re.sub(r'(?i)\s+(?:at|before|in)\s+(?:the\s+)?' + w + r'\b', '', out)
+    if out != str(text or ''):  # "a treaty arbitration" -> "an arbitration"; only where a word was removed
+        out = re.sub(r'\b([Aa])\s+(?=(?:arbitration|arbitral|international|agreements?|award|appeal|enforcement)\b)', lambda m: m.group(1) + 'n ', out)
+    return re.sub(r'[ \t]{2,}', ' ', out)
+
 
 # A form cell that lists jurisdictions ("Yes – Norland, Sudria, Westmark, Eastvale")
 # says which jurisdictions the matter involves, not that the work happened in each of them.

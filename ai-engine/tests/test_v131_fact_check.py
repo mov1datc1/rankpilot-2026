@@ -276,6 +276,16 @@ class ClosedPoints(unittest.TestCase):
         self.assertIn('Clients seek his direction is not supported.', [p for n, p in log if n == 'FinaleBio'][0]['correct_this'])
 
 
+class Neutralize(unittest.TestCase):
+    def test_a_contested_word_on_a_generic_object_is_removed_in_code(self):
+        c = {'quote_a': 'an arbitration filed at the ICC in Paris', 'quote_b': 'a treaty arbitration under investment agreements'}
+        self.assertEqual(fact_check.neutralize_contested('Advice within the framework of international investment law.', [c]),
+                         'Advice within the framework of international law.')
+        self.assertEqual(fact_check.neutralize_contested('The client pursued a treaty arbitration seated in Paris.', [c]),
+                         'The client pursued an arbitration.')
+        self.assertEqual(fact_check.neutralize_contested('A useful note on Venezuelan public law.', [c]), 'A useful note on Venezuelan public law.')
+
+
 class SameEntity(unittest.TestCase):
     def test_a_dotted_company_form_is_not_part_of_the_name(self):
         from core.client_identity import same_entity, tokens
