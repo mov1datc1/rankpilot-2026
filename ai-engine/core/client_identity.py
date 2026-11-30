@@ -94,9 +94,19 @@ def client_aliases(names):
 
 
 def tokens(value):
+    """Name words without a trailing company form. v1.0.131: a dotted form ("C.A.",
+    "S.A. de C.V.") arrives as single letters; a publishable "Clínica Ejemplo De Norte
+    C.A." was not recognised as "Clínica Ejemplo de Norte" and the B9 called it
+    "a confidential entity" (real runs, 24 Nov). Same rule as entityTokens() in Node."""
     words = re.findall(r'[a-z0-9]+', _plain(value).casefold())
-    while words and words[-1] in LEGAL:
-        words.pop()
+    while len(words) > 1:
+        for k in range(min(6, len(words) - 1), 0, -1):
+            tail = [w for w in words[-k:] if w != 'de']
+            if tail and (''.join(tail) in LEGAL_FORMS or (k == 1 and words[-1] in LEGAL)):
+                words = words[:-k]
+                break
+        else:
+            break
     return words
 
 

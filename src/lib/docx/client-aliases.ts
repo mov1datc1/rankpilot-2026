@@ -54,3 +54,37 @@ export function clientAliases(names: string[]): string[] {
   }
   return [...aliases].sort((a, b) => b.length - a.length);
 }
+
+/** v1.0.131: the same entity test as tokens()/same_entity() in ai-engine/core/client_identity.py.
+ * A dotted company form ("C.A.", "S.A. de C.V.") arrives as single letters; "Clínica Ejemplo de
+ * Norte" and the publishable "Clínica Ejemplo De Norte C.A." are one client (real runs, 24 Nov). */
+const LEGAL_WORDS = new Set(['sa','de','cv','sab','sapi','s','rl','inc','llc','ltd','corp','gmbh','ag','plc','co','sc','spa','srl','bv','nv']);
+export function entityTokens(value: string): string[] {
+  let words = String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]+/g) || [];
+  while (words.length > 1) {
+    let cut = 0;
+    for (let k = Math.min(6, words.length - 1); k > 0; k--) {
+      const tail = words.slice(-k).filter(w => w !== 'de');
+      if (tail.length && (LEGAL_FORMS.has(tail.join('')) || (k === 1 && LEGAL_WORDS.has(words[words.length - 1])))) { cut = k; break; }
+    }
+    if (!cut) break;
+    words = words.slice(0, -cut);
+  }
+  return words;
+}
+const oneEdit = (a: string, b: string): boolean => {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; while (i < Math.min(a.length, b.length) && a[i] === b[i]) i++;
+  const ra = a.slice(i + 1), rb = b.slice(i + 1);
+  return ra === rb || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+};
+export function sameEntity(name: string, registered: string): boolean {
+  const mine = entityTokens(name);
+  if (!mine.length || mine.join('').length < 2) return false;
+  const variants = clientAliases([registered]);
+  return (variants.length ? variants : [registered]).some(alias => {
+    const theirs = entityTokens(alias);
+    return theirs.length === mine.length && mine.every((x, i) => x === theirs[i] || (x.length >= 6 && theirs[i].length >= 6 && oneEdit(x, theirs[i])));
+  });
+}
