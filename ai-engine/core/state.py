@@ -1,4 +1,4 @@
-from typing import Annotated, List, Union, Dict
+from typing import Annotated, List, Dict
 from typing_extensions import TypedDict
 from langgraph.graph.message import add_messages
 

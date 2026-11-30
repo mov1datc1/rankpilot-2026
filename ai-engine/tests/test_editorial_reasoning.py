@@ -11,7 +11,11 @@ from test_editorial_development import PACKAGE, STRATEGY, DEV
 class EditorialReasoningTests(unittest.TestCase):
     def test_targeted_repair_uses_its_evidence_without_generic_rag(self):
         from core.review_graph import invoke_role
-        from core.editorial_repair import Repair, TASK
+        from core.editorial_repair import TASK
+        from pydantic import BaseModel
+        class Repair(BaseModel):
+            corrections: list[str]
+            unresolved: list[str]
         raw=SimpleNamespace(usage_metadata=None,response_metadata={})
         payload={'repair_targets':{'matters/0/text':{'current_value':'Current prose',
                  'problem':'Preserve the actual firm actor.',

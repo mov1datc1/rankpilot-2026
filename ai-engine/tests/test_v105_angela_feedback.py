@@ -1,5 +1,4 @@
 """v1.0.105: Ángela's DeForest feedback of 19 Nov 2026, without regressing what she praised."""
-import copy
 import unittest
 from core.editorial_construction import advance, MATTER_TASK, INSTITUTION_TASK, PLAN_TASK
 from core.candidate_evidence import CHAMBERS_CATEGORY_GUIDANCE

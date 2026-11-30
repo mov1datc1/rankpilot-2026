@@ -308,11 +308,22 @@ def shared_identity(candidate):
     return result, fixed
 
 
+def polish_bio_text(text, package, name=None):
+    """The B9 text rules (lead vocabulary, hedges); the final stage applies them too (v1.0.131)."""
+    return strip_hedges(source_lead(text, package, name))
+
+
+def polish_institutional(text, key, package):
+    """The B10/C2 text rules; C2 also states the aspiration plainly (v1.0.119)."""
+    text = strip_hedges(source_lead(text, package))
+    return plain_aspiration(text) if key == 'c2' else text
+
+
 def polish_candidate(candidate, package):
     """Apply the B9 rules; bindings stay literal or the field keeps its prior text."""
     original = copy.deepcopy(candidate)
     result = copy.deepcopy(candidate)
-    result['submission_bio'] = strip_hedges(source_lead(result.get('submission_bio', ''), package, candidate.get('name')))
+    result['submission_bio'] = polish_bio_text(result.get('submission_bio', ''), package, candidate.get('name'))
     for key in ('submission_case_coverage', 'profile_coverage'):
         for item in result.get(key) or []:
             if isinstance(item.get('public_quote'), str):
@@ -338,18 +349,19 @@ def polish_proposal(package, proposal):
             result['candidates'][i] = polished
             report['fields'].append({'path': f'candidates/{i}/submission_bio', **info})
     values = {m.get('id'): str(m.get('value') or '').strip() for m in package.get('matters', [])}
+    conflicts = {m.get('id'): m.get('contested_facts') for m in package.get('matters', []) if m.get('contested_facts')}
     for i, matter in enumerate(result.get('matters', [])):
         text = strip_hedges(natural_lead(matter.get('text', '')))
+        if conflicts.get(matter.get('matter_id')):
+            from core.fact_check import neutralize_contested
+            text = neutralize_contested(text, conflicts[matter.get('matter_id')])
         if values.get(matter.get('matter_id')):
             text = drop_value_lines(text)
         if text and text != matter.get('text'):
             matter['text'] = text
             report['fields'].append({'path': f'matters/{i}/text', 'changed': True})
-    def institutional(text, key):
-        text = strip_hedges(source_lead(text, package))
-        return plain_aspiration(text) if key == 'c2' else text
     for key in ('b10', 'c2'):
-        text = institutional(result.get(key, ''), key)
+        text = polish_institutional(result.get(key, ''), key, package)
         if text and text != result.get(key):
             result[key] = text
             report['fields'].append({'path': key, 'changed': True})
@@ -358,7 +370,7 @@ def polish_proposal(package, proposal):
         for field, quote_key in (('b10', 'b10_quote'), ('c2', 'c2_quote')):
             quote = link.get(quote_key)
             if isinstance(quote, str) and quote and _norm(quote) not in _norm(result.get(field)):
-                fixed = institutional(quote, field)
+                fixed = polish_institutional(quote, field, package)
                 if _norm(fixed) in _norm(result.get(field)):
                     link[quote_key] = fixed
                 else:

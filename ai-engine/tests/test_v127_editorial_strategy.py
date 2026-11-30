@@ -136,7 +136,10 @@ class Matters(unittest.TestCase):
              'quote_b': 'Yes. Arbitration filled at the International Chamber of Commerce (ICC) in Paris.'}]}]}
         text = 'We acted in an international investment arbitration on State conduct, within international investment law.'
         self.assertIn('investment', es.conflict_faults(package, [{'matter_id': 'm1', 'text': text}])[0])
-        clean = 'We acted in an international arbitration on State conduct, framed within international investment law.'
+        # v1.0.131 final judge: "within international investment law" adopts the treaty version as well;
+        # the writer's rule is never a word of either version. One implementation: core.fact_check.
+        self.assertTrue(es.conflict_faults(package, [{'matter_id': 'm1', 'text': 'We acted in an international arbitration on State conduct, framed within international investment law.'}]))
+        clean = 'We acted in an international arbitration on State conduct, advising on Venezuelan public law.'
         self.assertEqual(es.conflict_faults(package, [{'matter_id': 'm1', 'text': clean}]), [])
 
     def test_a_procedural_outcome_is_not_the_opening(self):

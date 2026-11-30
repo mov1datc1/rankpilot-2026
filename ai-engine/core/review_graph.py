@@ -8,11 +8,9 @@ from utils.literal_source import table_text_view
 import json
 import re
 import time
-from pathlib import Path
 from typing import List, Literal, Optional
 from typing_extensions import TypedDict
 from pydantic import BaseModel, Field, model_validator, ValidationError
-from openai import APIConnectionError
 from openai.lib._pydantic import to_strict_json_schema
 from langgraph.graph import StateGraph, END
 from utils.model_factory import create_chat_model, get_model_settings
@@ -174,6 +172,7 @@ class ReviewState(TypedDict, total=False):
     writer_validated: bool
     letter_repair_requested: bool
     letter_repair_report: dict
+    finale_report: dict
     audit_build: dict
     safe_closure: dict
     audit_review: dict
@@ -200,6 +199,15 @@ BASE += '''\nSEMANTIC CONSISTENCY: Check every client and lawyer identity across
 BASE += '\nIndividual evidence appears in ranking_verification.individuals. Only verified observations/matches establish a named lawyer ranking in their exact practice, jurisdiction and edition. Not found never means globally Unranked. A ranking the firm declares for its own lawyer is the firm\'s statement and a fact of the case: the form columns and the Audit rely on it as the firm\'s declaration; flag it only when it is presented as officially verified or when the Audit treats a declared-ranked lawyer as unranked or proposes an entry band for them. A confirmed roleResolution records a user correction for this submission period, with its source/reason; preserve the original role for traceability. Unresolved source role decisions remain explicit observations; never invent the role or declare it approved.\n'
 # v1.0.127: the judge applies the same editorial method as every writer and reviewer.
 from core import editorial_strategy as _strategy
+# v1.0.131 final run: the judge and the writers apply the same contract. The judge asked the C2 to
+# close on the objective while a writer rule forbade that closing, and the judge kept questions
+# only the firm can answer as critical defects no writer can repair (14 findings in 11 runs).
+BASE += ('\nSAME CONTRACT AS THE WRITERS: C2 closes once on the case objective stated as the conclusion the evidence '
+         'demonstrates ("... is that of a practice that belongs in the table", "... those of a Band 1 practice") and names the '
+         'lawyers the firm presents; that is the required closing, not a petition. A petition is a request ("seeks", '
+         '"should be ranked", "supports / merits / deserves recognition"). Information only the firm can supply (whether a '
+         'mandate\'s activity falls in the research period, which of two contested versions is right) that the Audit already '
+         'asks for is a warning for the user, never a critical defect of the generated text.\n')
 BASE += '\n' + _strategy.REVIEW + '\n'
 
 BASE += '\nExternal profile_research contains scoped official commentary. Compare actually retrieved peer capabilities with the submission evidence, explaining limits; do not call table-only research full calibration. Profile commentary is external context, never proof of work in uploaded matters, never publication permission for a restricted entity. Do not infer historical band movement from years ranked or treat supplied biographies as independent directory assessments. Missing retrieval is a system research limitation, not a request for the user to repair a technical failure.\n'
@@ -389,6 +397,8 @@ def prompt_cache_key(role):
     return ('rp:'+role[:40]+':'+revision)[:64]
 
 
+SOURCE_REFERENCE_NOTE = '\nSource references in extraction provenance point to the enclosing record source_excerpt: start/end are exact zero-based character offsets, end exclusive. Read that complete original source, including qualifications and contradictions. References only replace verbatim duplicates, not missing evidence.\n'
+
 def invoke_role(state, role, schema, instruction, payload):
     from core.editorial_reasoning import reasoning_guidance, REASONING_VERSION
     instruction += '\n' + reasoning_guidance(role)
@@ -451,7 +461,7 @@ def invoke_role(state, role, schema, instruction, payload):
     # otherwise raises before returning metadata. Validate locally after status.
     chain = model.with_structured_output(strict_schema, method='json_schema', strict=True, include_raw=True)
     from core.editorial_role_policy import role_base
-    static = role_base(role, BASE) + '\nSource references in extraction provenance point to the enclosing record source_excerpt: start/end are exact zero-based character offsets, end exclusive. Read that complete original source, including qualifications and contradictions. References only replace verbatim duplicates, not missing evidence.\n'
+    static = role_base(role, BASE) + SOURCE_REFERENCE_NOTE
     dynamic = methodology + '\nTASK:\n' + instruction
     # Same text either way; as two blocks the static role block can carry the cache breakpoint.
     system = [{'type':'text','text':static},{'type':'text','text':dynamic}] if cache_plan=='static' else static + dynamic
@@ -1081,6 +1091,10 @@ def calibrate_verdict(verdict, package=None, strategy=None, draft_context=None):
         entity = next((m for m in (package or {}).get('matters', []) if m.get('id') == defect.get('matter_id')), {})
         target = package or {} if field == 'research_period' else entity
         missing = field in ('research_period', 'startDate', 'completionDate', 'matter_status') and not target.get(field)
+        # v1.0.131 final run: the period is known but whether this mandate's activity falls in
+        # it is not (in_research_period unknown). Only the firm can answer; the Audit asks it.
+        # A question for the user, never a defect a writer can repair (14 findings in 11 runs).
+        missing = missing or (field == 'research_period' and bool(entity) and entity.get('in_research_period') is None)
         artifact_quote = ' '.join(literal_quote(defect.get('artifact_quote')).split())
         standard_heading = bool(re.fullmatch(r'(?:(?:Confidential|Publishable) )?Work Highlights in last 12 months', artifact_quote, re.I))
         if field == 'matter_status':
@@ -1263,7 +1277,17 @@ def create_review_graph():
             result['node_events']=list(state.get('node_events',[]))+[{'node':name,'seconds':round(time.monotonic()-started,3),'status':'rejected' if result.get('errors') else 'completed'}]
             return result
         return run
-    for name,fn in [('register',register_gate),('strategy',select_or_reuse),('selection',selection_gate),('selection_review',selection_review),('case',prepare_case),('development',develop),('writer',writer),('editor',editor),('release',release_gate)]:g.add_node(name,observed(name,fn))
+    def write_audit(state):
+        # v1.0.131: B9 and C2 are written last, from the finished case, before the
+        # Audit that must argue the same B9s (core/finale.py; RANKPILOT_FINALE).
+        from core import finale
+        if not finale.due(state):
+            return writer(state)
+        state=finale.before_audit(state)
+        result=writer(state)
+        return {**result,'development':state['development'],'finale_report':state['finale_report'],
+                'trace':result.get('trace',state['trace'])}
+    for name,fn in [('register',register_gate),('strategy',select_or_reuse),('selection',selection_gate),('selection_review',selection_review),('case',prepare_case),('development',develop),('writer',write_audit),('editor',editor),('release',release_gate)]:g.add_node(name,observed(name,fn))
     def audit_repair(state):
         # Direct graph execution must carry the current judge's diagnosis into
         # the same targeted path used by Studio, not regenerate the whole letter.

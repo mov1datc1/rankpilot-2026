@@ -1,5 +1,3 @@
-import asyncio
-import json
 import unittest
 from unittest.mock import Mock, patch
 from agents.nodes import extraction_node
@@ -25,13 +23,3 @@ class IngestionContractTests(unittest.TestCase):
         m = Matter(title='Case',client='Synthetic',summary='Advice',significance='',lead_partner='',is_cross_border=False)
         self.assertEqual(m.publish_status, 'confirmation_required')
 
-    def test_negative_editorial_verdict_exhausts_retry_budget(self):
-        from agents.constitutional_validator import constitutional_validation_node
-        verdict={'passed':False,'score':6,'retry_scopes':['matters'],'retry_matter_ids':['m1']}
-        with patch('agents.constitutional_validator.run_layer1_checks',return_value=(True,[])), patch('utils.model_factory.create_chat_model',return_value=object()), patch('agents.constitutional_validator.run_layer2_checks',return_value=(False,['Unsubstantiated outcome'],'optimization',verdict)):
-            first=constitutional_validation_node({'constitutional_retry_count':0})
-            exhausted=constitutional_validation_node({'constitutional_retry_count':2})
-        self.assertEqual(first['constitutional_route'],'optimization')
-        self.assertFalse(first['constitutional_validation']['passed'])
-        self.assertEqual(exhausted['constitutional_route'],'blocked')
-        self.assertFalse(exhausted['release_verdict']['passed'])

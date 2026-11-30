@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from pydantic import BaseModel,create_model,Field
+from pydantic import create_model
 from typing import Literal
 from openai.lib._pydantic import to_strict_json_schema
 from core.editorial_case import execution_verdict_contract

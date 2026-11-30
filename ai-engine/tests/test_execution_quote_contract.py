@@ -1,4 +1,4 @@
-import copy,json,unittest
+import copy,unittest
 from pydantic import ValidationError
 from openai.lib._pydantic import to_strict_json_schema
 from core.editorial_case import execution_verdict_contract,project_execution_checks,execution_defects,obligations

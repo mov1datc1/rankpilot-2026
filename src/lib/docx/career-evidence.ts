@@ -1,3 +1,4 @@
+import { sameEntity } from './client-aliases';
 /** Bound career mentions, never a global client-name allowlist.
  * The source-to-field review still determines whether the relationship is true.
  */
@@ -67,7 +68,9 @@ export function bioOnlyClientNames(development: any, publishableClients: string[
   const names=(development?.candidates || []).flatMap((candidate: any) => (candidate.profile_coverage || [])
     .filter((item: any) => item.relationship==='client')
     .map((item: any) => norm(item.entity_name)));
-  return [...new Set<string>(names.filter((name: string) => name.length>=3 && !publishable.has(identity(name))))];
+  // v1.0.131: the same client written without its company form is still that publishable client.
+  return [...new Set<string>(names.filter((name: string) => name.length>=3 && !publishable.has(identity(name))
+    && !publishableClients.some(client => sameEntity(name, client))))];
 }
 
 export function withoutCareerMentions(text: string, mentions: CareerMention[]): string {

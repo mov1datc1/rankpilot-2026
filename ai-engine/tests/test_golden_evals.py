@@ -10,9 +10,7 @@ Evaluates:
 """
 
 import unittest
-import re
-from utils.evidence_validation import strip_carpentry_and_labels, ensure_three_paragraphs
-from agents.micro_optimizer import optimize_b10_micro, optimize_matter_micro
+from utils.evidence_validation import strip_carpentry_and_labels
 
 
 class GoldenEvalsSuite(unittest.TestCase):
@@ -31,17 +29,6 @@ class GoldenEvalsSuite(unittest.TestCase):
         paras = [p.strip() for p in cleaned.split("\n\n") if p.strip()]
         self.assertNotEqual(paras[0], client)
 
-    def test_ensure_three_organic_paragraphs(self):
-        """Verify that text is shaped into exactly three paragraphs."""
-        one_para = (
-            "Jose Pablo Ramos led the strategy defending an asset valued at MXN 3 billion in El Cielo Country Club. "
-            "The team faced successive environmental and municipal decrees threatening development rights. "
-            "Our firm secured definitive suspensions preserving permits and achieved appellate confirmation with enforcement of a further favorable judgment in July 2024. "
-            "Edgar Moro Lopez acted as key associate across administrative proceedings."
-        )
-        three_paras = ensure_three_paragraphs(one_para)
-        paras = [p.strip() for p in three_paras.split("\n\n") if p.strip()]
-        self.assertEqual(len(paras), 3)
 
     def test_bemis_figures_distinction(self):
         """Verify Bemis distinguishes public works contract (MXN 5.01M) from USD 27.76M claim."""
@@ -92,27 +79,6 @@ class GoldenEvalsSuite(unittest.TestCase):
         self.assertIn("July 2024", notes)
         self.assertIn("MXN 3 billion", notes)
 
-    def test_b10_word_budget_and_pillars(self):
-        """Verify B10 adherence to the 500-word limit and 4 pillars."""
-        from utils.objective_alignment import select_objective_aligned_b10_source
-        
-        sample_b10 = (
-            "Ramos Castillo protects the business value of real estate assets when regulatory intervention, "
-            "environmental measures, expropriation or litigation threatens to halt a development, deprive an owner of its land "
-            "or render an investment commercially unviable. Clients engage the team at the point of greatest exposure.\n\n"
-            "Led by José Pablo Ramos Castillo, the practice has repeatedly converted complex disputes into outcomes that preserve ownership. "
-            "In El Cielo Country Club, the team protected an asset valued at MXN 3 billion, securing appellate confirmation and enforcement "
-            "of a further favourable judgment in July 2024.\n\n"
-            "For Duranpark in Durango, Ramos Castillo secured a definitive suspension preventing measures affecting 207.5 hectares valued at "
-            "MXN 698.4 million.\n\n"
-            "José Pablo is supported by Edgar Moro López and Mónica Dariane Cárdenas Fregoso across environmental and zoning disputes."
-        )
-        word_count = len(sample_b10.split())
-        self.assertLessEqual(word_count, 500)
-        self.assertGreaterEqual(word_count, 50)
-        self.assertIn("MXN 3 billion", sample_b10)
-        self.assertIn("July 2024", sample_b10)
-        self.assertIn("207.5 hectares", sample_b10)
 
     def test_mathematical_consistency_evaluations(self):
         """Verify average score calculation matches individual matter scores."""

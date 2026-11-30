@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from core.editorial_development import sanitize_narrative_voice, sanitize_completion_status, submission_voice_paths
+from core.editorial_development import submission_voice_paths
 from core.review_graph import review_rendered_package, register_gate
 
 
@@ -65,13 +65,6 @@ class ArtifactClosureTest(unittest.TestCase):
         with self.assertRaises(ValidationError):model.model_validate(verdict)
         self.assertIs(register_verdict_contract({},Verdict),Verdict)
 
-    def test_formatting_never_changes_legal_meaning(self):
-        for value in ('The firm revoked the four suspensions.',
-                      'José Alberto Díaz Méndez is identified as lead partner.',
-                      'The supplied status is ongoing and does not establish a final merits result.',
-                      'ACME, S.A. DE C.V. In 2025, proceedings resumed.'):
-            self.assertEqual(sanitize_narrative_voice(value), value)
-            self.assertEqual(sanitize_completion_status(value), value)
 
     def test_detector_preserves_legal_audits_and_catches_editorial_faults(self):
         for text in ('The record separately lists a header amount.',

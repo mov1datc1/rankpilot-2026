@@ -71,7 +71,6 @@ if __name__=='__main__':unittest.main()
 class BiographyWriterReceivesMandateResults(unittest.TestCase):
     """v1.0.108: most B9 failures were an achieved result omitted or rewritten as an aim."""
     def test_bio_payload_carries_the_plan_results_of_this_lawyers_mandates(self):
-        import copy as _copy
         from core.editorial_construction import advance, bio_task
         from test_editorial_construction import ConstructionTests
         case=ConstructionTests();st,v=case.fixture();calls=[]

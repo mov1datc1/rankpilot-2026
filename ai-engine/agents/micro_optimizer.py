@@ -9,7 +9,6 @@ Shares source-actor and narrative guidance with the editorial graph:
 - Zero forbidden carpentry (IMPACT, EXECUTION, detached client titles)
 """
 
-import re
 import time
 from core.grounding import grounding_result
 from typing import Dict, Any, Optional

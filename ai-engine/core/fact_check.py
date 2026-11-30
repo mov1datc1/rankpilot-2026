@@ -1,0 +1,401 @@
+"""One code check of every generated text against the case's confirmed facts (v1.0.131).
+
+Root-cause inventory of 30 Nov 2026 (172 final-judge defects in 16 saved verdicts and two
+probes): about 107 of about 140 were facts the application already held in structured form
+(core/fact_sheet.py). The sheet reached the writers as prompt text only, and the final judge
+was the one place that compared the prose with it, after every paid step. The same fact was
+also written by several independent pieces of code.
+
+This module is the code comparison. It interprets no legal substance: each check reads a
+structured fact (publication, lead roles, the source's own sentences about who did an act,
+declared and verified rankings, confirmed headship, contested facts) and reports a sentence
+that contradicts it, with the exact correction. Each finding names the field that owns it,
+so the writer of that field rewrites it before any review (blocking).
+
+    findings(package, strategy, development) -> Submission fields (B9, B10, C2, matters, categories)
+    audit_findings(package, development, slots) -> Audit slots (Spanish)
+"""
+import re
+
+from core.role_evidence import identity
+
+VERSION = 'fact-check-v1'
+
+SENTENCE = re.compile(r'(?<=[.!?;])\s+|\n+')
+
+# ---- source facts derived in code (no model reading) ------------------------------------------
+
+# A sentence of the source where the team, the firm or "we" did the work.
+TEAM_ACT = re.compile(r"\b(?:we|our\s+(?:[\w-]+\s+){0,3}?(?:team|firm)(?:\s+of\s+\w+)?|the\s+(?:[\w-]+\s+){0,3}?team(?:\s+of\s+\w+)?|the\s+firm|the\s+department)\s+(?:also\s+|then\s+|successfully\s+|jointly\s+)?"
+                      r"(?:argu|advanc|draft|develop|prepar|present|submit|fil|fram|built|build|rais|assert|contend|challeng|design|analy[sz]|obtain|secur|defend|litigat|negotiat|structur|initiat|launch|brought|bring|lodg|promot|request|achiev)\w*", re.I)
+SOURCE_KEYS = ('summary', 'source_excerpt', 'rawNotes', 'otherInfo', 'description')
+
+
+def source_text(matter):
+    return ' '.join(str(matter.get(k) or '') for k in SOURCE_KEYS)
+
+
+def team_acts(matter):
+    """The source's sentences in which the team or the firm did the work (at most three)."""
+    out = []
+    for sentence in SENTENCE.split(source_text(matter)):
+        sentence = ' '.join(sentence.split())
+        if sentence and TEAM_ACT.search(sentence) and sentence not in out:
+            out.append(' '.join(sentence.split()[:45]))
+    return out[:3]
+
+
+def person_acts(matter, name):
+    """True when the source itself makes this lawyer the author of an act in the matter."""
+    parts = [p for p in str(name or '').split() if len(p) > 2]
+    if not parts:
+        return False
+    surname = re.escape(parts[-1])
+    return bool(re.search(surname + r"\s+(?:also\s+|personally\s+)?(?:argu|draft|prepar|present|develop|fram|fil|submit|conduct|direct|negotiat|plead|appear)\w*",
+                          source_text(matter), re.I))
+
+
+def declared_ranked(value):
+    value = str(value or '').strip()
+    if not value or re.search(r'\b(?:not|un|no|sin|non)[\s-]*(?:ranked|rankead|clasificad)|\bunranked\b|^(?:n/?a|none|no|-)$', value, re.I):
+        return False
+    return bool(re.search(r'\branked\b|\brankead|\bband\s*\d|\btier\s*\d|\bstar\b|\beminent\b|\bleading\b|senior\s+statesp|up\s+and\s+coming|associates?\s+to\s+watch|\byes\b|^y$', value, re.I))
+
+
+def verified(package):
+    return str((package.get('ranking_verification') or {}).get('status') or '').startswith('verified')
+
+
+def _profile(package, name):
+    key = identity(name)
+    return next((p for p in package.get('lawyers', []) if identity(p.get('name') or p.get('fullName')) == key), {})
+
+
+def _sentences(text):
+    return [s.strip() for s in SENTENCE.split(str(text or '')) if s.strip()]
+
+
+def _finding(family, path, fault):
+    return {'family': family, 'path': path, 'fault': fault, 'version': VERSION}
+
+
+# ---- Submission checks (English) --------------------------------------------------------------
+
+SIZE = re.compile(r"\b(?:substantial|significant|sizeable|considerable|large|major|multi-?million|high-value|very large)\s+(?:[\w-]+\s+){0,2}?"
+                  r"(?:exposure|assessment|amount|claim|liabilit\w*|sum|value|contingenc\w*|debt|portfolio|transaction)\b", re.I)
+LEAD_ALONE_VERB = re.compile(r"(?<![\w-])(?:leads|led|leading|heads|headed)\b(?![\s-]+(?:by|with|alongside|together|jointly))", re.I)
+CO_LEAD = re.compile(r"\bco-?lead\w*|\bjointly\b|\btogether with\b|\balongside\b|\bwith\s+[A-Z][\w'’-]+\s+[A-Z]", re.I)
+# The person made the author of the team's work: a participle hung on the lead role, or the act with the person as subject.
+AUTHORED = re.compile(r"\b(?:lead|leads|led|leading|direct\w*|head\w*|coordinat\w*|oversee\w*|oversaw|steer\w*)\b[^.;]{0,160}?,\s*"
+                      r"(?P<act>(?:advanc|argu|draft|develop|prepar|present|submitt|fil|fram|build|rais|assert|contend|design|analy[sz])ing\b[^.;,]{0,60})", re.I)
+ABSENCE = re.compile(r"\b(?:does|do)\s+not\s+(?:currently\s+)?(?:appear|feature)|\b(?:is|are)\s+(?:currently\s+)?(?:not\s+(?:ranked|listed|included|covered)|unranked|absent)\b|"
+                     r"\bnot\s+(?:currently\s+)?(?:ranked|listed)\s+in\b|\babsent\s+from\s+the\s+(?:table|ranking|guide)\b|\bthe\s+current\s+table\s+(?:shows|lists|places)\b", re.I)
+ENTRY = re.compile(r"\bentry[- ]?(?:band|level|tier)\b|\bfirst[- ]time\b|\binitial\s+(?:ranking|recognition|listing)\b|\bnew\s+entr", re.I)
+HEAD_WORDS = re.compile(r"\bheads?\b|\bheaded\b|\bhead\s+of\b|\bleads?\s+the\s+(?:department|practice|team)\b", re.I)
+
+
+def public_fields(development, skip_b9_c2=False):
+    fields = {}
+    if not skip_b9_c2:
+        fields['c2'] = development.get('c2', '')
+        for i, c in enumerate(development.get('candidates', [])):
+            fields[f'candidates/{i}/submission_bio'] = c.get('submission_bio', '')
+    fields['b10'] = development.get('b10', '')
+    for i, m in enumerate(development.get('matters', [])):
+        fields[f'matters/{i}/text'] = m.get('text', '')
+    return fields
+
+
+def _confidential_names(package):
+    from core.client_identity import register_names, clean_name
+    names = {}
+    for m in package.get('matters', []):
+        from core.fact_sheet import publication
+        if publication(m) != 'confidential':
+            continue
+        for raw in register_names(m)[:1] + list(m.get('client_other_names') or []):
+            name = clean_name(raw)
+            if len(name) >= 4 and name[:1].isupper():
+                names[name] = m.get('id')
+    return names
+
+
+def _matter_of_field(development, path):
+    if path.startswith('matters/'):
+        return (development.get('matters') or [{}])[int(path.split('/')[1])].get('matter_id')
+    return None
+
+
+def findings(package, strategy, development, skip_b9_c2=False):
+    """Findings on the Submission fields. skip_b9_c2: the final stage writes them later."""
+    from core.fact_sheet import lead_scope, department_heads
+    out = []
+    fields = public_fields(development, skip_b9_c2)
+    register = {m.get('id'): m for m in package.get('matters', [])}
+    candidates = development.get('candidates', [])
+
+    # 1. Privacy: confidential client names in B9/B10/C2 (section D/E text is the renderer's).
+    names = _confidential_names(package)
+    for path, text in fields.items():
+        if path.startswith('matters/'):
+            continue
+        for name in names:
+            if re.search(r'(?<!\w)' + re.escape(name) + r'(?!\w)', text):
+                out.append(_finding('privacy', path, f'Names the confidential client "{name}". Write "a confidential client" (described by its kind) and keep the legal work.'))
+    # 1b. Privacy: a size given to a confidential amount.
+    confidential_value = {m.get('id') for m in package.get('matters', []) if re.match(r'\s*confiden', str(m.get('value') or ''), re.I)}
+    if confidential_value:
+        for path, text in fields.items():
+            if path.startswith('matters/') and _matter_of_field(development, path) not in confidential_value:
+                continue
+            if path.startswith('candidates/'):
+                c = candidates[int(path.split('/')[1])]
+                ids = {s.get('matter_id') for s in c.get('supporting_matters') or []} | {p.get('matter_id') for p in c.get('finale_proofs') or []}
+                if not ids & confidential_value:
+                    continue
+            for m in SIZE.finditer(text):
+                out.append(_finding('privacy', path, f'Gives a size to a confidential amount ("{m.group(0)}"). A confidential amount gets no size at all: name the kind of claim or assessment only.'))
+    # 1c. Privacy: figures of a confidential mandate (existing postcondition).
+    from core.public_privacy import public_privacy_findings
+    for f in public_privacy_findings(package, strategy, development):
+        if f['path'] in fields:
+            out.append(_finding('privacy', f['path'], 'Prints figures of confidential mandate ' + str(f['matter_id'])[:8] + ': state the scale qualitatively and give no size to a confidential amount.'))
+
+    # 2. Actor: lead verbs against the lead roles; the team's acts never become the person's.
+    for path, text in fields.items():
+        subject = candidates[int(path.split('/')[1])].get('name') if path.startswith('candidates/') else None
+        for sentence in _sentences(text):
+            scope = lead_scope(sentence, package, subject)
+            if scope == 'shared' and LEAD_ALONE_VERB.search(sentence) and not CO_LEAD.search(sentence):
+                out.append(_finding('actor', path, f'Says a co-led mandate is led alone ("{sentence[:140]}"): write "co-leads" and name the co-lead.'))
+            elif scope == 'alone' and re.search(r'\bco-?lead', sentence, re.I):
+                out.append(_finding('actor', path, f'Says a mandate this lawyer leads alone is co-led ("{sentence[:140]}"): write "leads".'))
+    for i, c in enumerate(candidates):
+        path = f'candidates/{i}/submission_bio'
+        if path not in fields or c.get('recommendation') != 'present':
+            continue
+        ids = [p.get('matter_id') for p in c.get('finale_proofs') or []] or [s.get('matter_id') for s in c.get('supporting_matters') or []]
+        team = [register.get(mid, {}) for mid in ids if team_acts(register.get(mid, {}))]
+        if team and not any(person_acts(m, c.get('name')) for m in team):
+            for m in AUTHORED.finditer(c.get('submission_bio') or ''):
+                out.append(_finding('actor', path, f'Makes {c.get("name")} the author of work the source attributes to the team ("{m.group("act").strip()}"): keep the lawyer as the one who leads and state that the team did that work.'))
+
+    # 3. Ranking: a lawyer the firm declares ranked is never proposed for an entry band;
+    #    an unverified table is never stated as a fact.
+    for i, c in enumerate(candidates):
+        declared = _profile(package, c.get('name')).get('current_ranking') or _profile(package, c.get('name')).get('currentRank')
+        if declared_ranked(declared) and ENTRY.search(str(c.get('suggested_ranking') or '')):
+            out.append(_finding('ranking', f'candidates/{i}/suggested_ranking',
+                                f'{c.get("name")} is declared ranked by the firm ("{declared}"), yet the category is "{c.get("suggested_ranking")}". A lawyer declared ranked is never proposed for an entry band: maintain the declared position or state the category the evidence supports.'))
+    if not verified(package):
+        for path in ('c2', 'b10'):
+            for m in ABSENCE.finditer(fields.get(path, '')):
+                out.append(_finding('ranking', path, f'States an unverified directory table as a fact ("{m.group(0)}"). The table was not verified: speak of the firm\'s own reading ("we consider that ...").'))
+
+    # 4. C2 petition (final-stage checks are the one implementation).
+    if 'c2' in fields:
+        from core.finale import MOVEMENT, petitions
+        from core.editorial_construction import aspiration_faults
+        moves = MOVEMENT.findall(fields['c2']) + petitions(package, fields['c2'])
+        if moves:
+            out.append(_finding('petition', 'c2', 'C2 asks for a movement or for recognition ("' + '", "'.join(moves[:3]) + '"): conclude on the standing the evidence shows, never a band to reach or a request.'))
+        out.extend(_finding('petition', 'c2', f) for f in aspiration_faults(package, {'c2': fields['c2']}))
+
+    # 5. Identity: a head named only incompletely is never the fully named lawyer.
+    for head in department_heads(package):
+        for longer in head.get('not_confirmed_as') or []:
+            for path in ('b10', 'c2'):
+                for sentence in _sentences(fields.get(path, '')):
+                    if longer in sentence and HEAD_WORDS.search(sentence):
+                        out.append(_finding('identity', path, f'Says {longer} heads the department, but the form names the head only as "{head["name"]}" and does not confirm it is the same person: state what {longer} leads in the mandates instead.'))
+
+    # 6a. A form's jurisdiction list is never a claim about where the work happened.
+    for i, draft in enumerate(development.get('matters', [])):
+        for fault in form_enumeration_faults(package, [draft]):
+            out.append(_finding('form', f'matters/{i}/text', fault))
+
+    # 6. Contested facts: no Submission text states either version.
+    for i, draft in enumerate(development.get('matters', [])):
+        matter = register.get(draft.get('matter_id'), {})
+        for conflict in matter.get('contested_facts') or []:
+            hits = contested_terms(conflict, draft.get('text', ''))
+            if hits:
+                out.append(_finding('conflict', f'matters/{i}/text', 'States a contested fact ("' + '", "'.join(hits[:3]) + '") whose two versions the source never reconciles: describe the proceeding neutrally and state neither version.'))
+    return _unique(out)
+
+
+# A contested fact is a forum, a legal basis, an outcome or a date. Only the words that name
+# one of those can state a version; context words of a long quote ("major", "works") cannot.
+CONTESTED_TERMS = set(('treaty investment bilateral sovereign institutional commercial contractual constitutional administrative '
+                       'chamber commerce paris london geneva madrid miami washington hague stockholm singapore '
+                       'amparo nullity annulment enforcement settlement settled award awarded dismissed upheld granted '
+                       'denied withdrawn won lost favourable favorable unfavourable unfavorable').split())
+
+
+def _distinct(a, b):
+    def terms(text):
+        words = re.findall(r"[A-Za-z][\w'-]+", str(text or ''))
+        return {w for w in words if (w.isupper() and len(w) >= 3) or w.lower() in CONTESTED_TERMS or re.fullmatch(r'(?:19|20)\d\d', w)}
+    wa, lower_b = terms(a), {w.lower() for w in terms(b)}
+    return [w for w in wa if w.lower() not in lower_b]
+
+
+def contested_terms(conflict, text):
+    """Words of either version of a contested fact that the text uses (one is enough: the
+    fact sheet rule is that no Submission section states EITHER version)."""
+    a, b = conflict.get('quote_a') or conflict.get('version_a'), conflict.get('quote_b') or conflict.get('version_b')
+    found = []
+    for mine, other in ((a, b), (b, a)):
+        found += [w for w in _distinct(mine, other) if re.search(r'(?<!\w)' + re.escape(w) + r'(?!\w)', str(text or ''), re.I) and w not in found]
+    return found
+
+
+_contested_hits = contested_terms
+
+GENERIC_OBJECT = r'(?:law|arbitration|arbitral|proceedings?|claims?|dispute|tribunal|framework|agreements?|standards?|protection)'
+
+
+def neutralize_contested(text, conflicts):
+    """The known answer in code (v1.0.131 probe: the writer was told the exact word and wrote
+    "international investment law" again). A word of either version that only qualifies a
+    generic object is removed ("international investment law" -> "international law",
+    "treaty arbitration" -> "arbitration"); a place or institution after "at/before/in" is
+    removed with its preposition. Anything else stays for the fact check."""
+    out = str(text or '')
+    for conflict in conflicts or []:
+        for word in contested_terms(conflict, out):
+            w = re.escape(word)
+            out = re.sub(r'(?i)\b' + w + r'(?:\s*-\s*|\s+)(?=' + GENERIC_OBJECT + r'\b)', '', out)
+            out = re.sub(r'(?i)\s*,?\s*(?:seated|held|filed|filled|administered|registered)\s+(?:at|before|in)\s+(?:the\s+)?' + w + r'\b', '', out)
+            out = re.sub(r'(?i)\s+(?:at|before|in)\s+(?:the\s+)?' + w + r'\b', '', out)
+    if out != str(text or ''):  # "a treaty arbitration" -> "an arbitration"; only where a word was removed
+        out = re.sub(r'\b([Aa])\s+(?=(?:arbitration|arbitral|international|agreements?|award|appeal|enforcement)\b)', lambda m: m.group(1) + 'n ', out)
+    return re.sub(r'[ \t]{2,}', ' ', out)
+
+
+# A form cell that lists jurisdictions ("Yes – Norland, Sudria, Westmark, Eastvale")
+# says which jurisdictions the matter involves, not that the work happened in each of them.
+def form_enumeration_faults(package, matters):
+    """Narrative sentences that turn the form's jurisdiction list into a claim about the work
+    (v1.0.131 final run: "advancing enforcement across" all four listed jurisdictions when the
+    narrative places the attachment proceedings in one of them)."""
+    register = {m.get('id'): m for m in (package or {}).get('matters', [])}
+    faults = []
+    for item in matters:
+        source = register.get(item.get('matter_id'), {})
+        cell = str(source.get('crossBorder') or source.get('cross_border') or '')
+        places = [p.strip(' .') for p in re.split(r',|\band\b|;|/', re.sub(r'^\s*(?:yes|s[ií])\s*[-–—:]\s*', '', cell, flags=re.I)) if len(p.strip(' .')) >= 3]
+        if len(places) < 3:
+            continue
+        narrative = ' '.join(str(source.get(k) or '') for k in ('summary', 'description', 'rawNotes')).replace(cell, ' ')
+        for sentence in _sentences(item.get('text')):
+            named = [p for p in places if re.search(r'(?<!\w)' + re.escape(p) + r'(?!\w)', sentence, re.I)]
+            if len(named) < 3:
+                continue
+            backed = any(sum(1 for p in named if re.search(r'(?<!\w)' + re.escape(p) + r'(?!\w)', s, re.I)) >= len(named) for s in _sentences(narrative))
+            if not backed:
+                label = source.get('client_name') or source.get('client') or item.get('matter_id')
+                faults.append(f'{label}: "{sentence[:160]}" turns the form\'s list of jurisdictions ({", ".join(places)}) into a claim about where the work happened. '
+                              'The list says which jurisdictions the matter involves: state an act only where the narrative places it.')
+    return faults
+
+
+def _requested_for(sentence, subject, package):
+    """The categories a request sentence asks for THIS lawyer. One sentence often asks for
+    several people ("Ms A deserves Band 1, Ms B should be listed in Band 2 and Ms C ... associate
+    to watch"): each category belongs to the lawyer named last before it, by a word of their
+    name that no other lawyer shares."""
+    from core.fact_sheet import _CATEGORY
+    names = [identity(p.get('name') or p.get('fullName') or '') for p in package.get('lawyers', [])]
+    counts = {}
+    for n in names:
+        for w in set(n.split()):
+            counts[w] = counts.get(w, 0) + 1
+    folded = identity(sentence)
+    spots = []
+    for n in names:
+        for w in [w for w in n.split() if len(w) >= 4 and counts.get(w) == 1]:
+            spots += [(m.start(), n) for m in re.finditer(r'(?<!\w)' + re.escape(w) + r'(?!\w)', folded)]
+    out = []
+    for m in _CATEGORY.finditer(sentence):
+        at = len(identity(sentence[:m.start()]))
+        before = [s for s in spots if s[0] < at]
+        if before and max(before)[1] == identity(subject):
+            out.append(m.group(0))
+    return out
+
+
+def _names_client(sentence, matter):
+    from core.client_identity import client_aliases, register_names
+    folded = identity(sentence)
+    return any(len(identity(a)) >= 4 and re.search(r'(?<!\w)' + re.escape(identity(a)) + r'(?!\w)', folded) for a in client_aliases(register_names(matter)[:1]))
+
+
+def _unique(items):
+    seen, out = set(), []
+    for item in items:
+        key = (item['path'], item['fault'][:120])
+        if key not in seen:
+            seen.add(key)
+            out.append(item)
+    return out
+
+
+# ---- Audit checks (Spanish slots) -------------------------------------------------------------
+
+EXECUTION_ES = re.compile(r"\b(?:condu(?:jo|ce|cía|cir)|dirig(?:ió|e|ía|ir)|present(?:ó|a)|interpus(?:o|ieron)|elabor(?:ó|a)|redact(?:ó|a)|argument(?:ó|a)|prepar(?:ó|a)|"
+                          r"impugn(?:ó|a)|defendi(?:ó)?|defiende|promovi(?:ó)?|promueve|litig(?:ó|a)|tramit(?:ó|a)|plante(?:ó|a))\s+(?:personalmente\s+)?"
+                          r"(?:el|la|los|las|un|una|dos|tres)\s+(?:\w+\s+){0,2}?(?:amparo|amparos|defensa|impugnaci\w+|estrategia|argument\w*|plan|recurso|recursos|demanda|acci\w+|respuesta|escrito|an[aá]lisis|prueba|nulidad|v[ií]a)\b", re.I)
+UNDECLARED_ES = re.compile(r'\bsin ranking declarado\b|\bno declar[oó] (?:un |una )?(?:ranking|posici[oó]n)\b', re.I)
+NOT_FOUND_ES = re.compile(r'\bno encontr[oó] (?:una )?coincidencia\b|\bsin coincidencia exacta\b', re.I)
+
+
+def audit_findings(package, development, texts):
+    """texts: (slot_path, text, subject) as audit_construction.slot_texts yields them."""
+    out = []
+    register = {m.get('id'): m for m in package.get('matters', [])}
+    status = {identity(i.get('lawyer_name')): str(i.get('status') or '') for i in ((package.get('ranking_verification') or {}).get('individuals') or []) if isinstance(i, dict)}
+    for path, text, subject in texts:
+        if not subject or not str(text or '').strip():
+            continue
+        from core.fact_sheet import matter_roles
+        roles = matter_roles(package)
+        key = identity(subject)
+        led = [register[mid] for mid, r in roles.items() if key in r['lead_roster'] and mid in register]
+        # Leading is not executing (v1.0.113 Audit rule, now checked): a verb of personal
+        # execution only where the source attributes that act to the person by name. The
+        # source may give it to the team, the firm or nobody (passive voice).
+        for sentence in _sentences(text):
+            hits = list(EXECUTION_ES.finditer(sentence))
+            if not hits or not led:
+                continue
+            named = [m for m in led if _names_client(sentence, m)]
+            if all(not person_acts(m, subject) for m in (named or led)):
+                for m in hits:
+                    out.append(_finding('actor', path, f'Convierte el liderazgo de {subject} en ejecución personal («{m.group(0)}»): la fuente no le atribuye esa actuación por su nombre. '
+                                                        f'Separa las dos proposiciones: {subject} lidera el asunto, y la actuación es del equipo o del despacho.'))
+        # A declared ranking is never written as absent; an unavailable check is never "no match".
+        profile = _profile(package, subject)
+        declared = profile.get('current_ranking') or profile.get('currentRank')
+        if declared and UNDECLARED_ES.search(str(text)):
+            out.append(_finding('ranking', path, f'Dice que {subject} no tiene ranking declarado, pero la firma declara «{declared}». Escribe que es una declaración de la firma no verificada en la tabla oficial.'))
+        if status.get(key) and status[key] != 'not_found' and NOT_FOUND_ES.search(str(text)):
+            out.append(_finding('ranking', path, f'Dice que la consulta no encontró coincidencia para {subject}, pero su estado es «{status[key]}». Escribe que la verificación oficial no estuvo disponible.'))
+    # The firm's own request for a lawyer (fact_sheet.firm_request): when the decision gives
+    # another category, the Audit states what the firm asked for and why it differs.
+    from core.fact_sheet import firm_requests, _CATEGORY
+    requests = firm_requests(package)
+    decisions = {identity(c.get('name')): str(c.get('suggested_ranking') or '') for c in (development or {}).get('candidates', [])}
+    by_person = {}
+    for path, text, subject in texts:
+        if subject:
+            by_person.setdefault(identity(subject), []).append((path, str(text or ''), subject))
+    for key, items in by_person.items():
+        asked = [c for s in requests.get(key, []) for c in _requested_for(s, items[0][2], package)]
+        decision = decisions.get(key, '')
+        missing = [a for a in dict.fromkeys(asked) if a.lower() not in decision.lower()]
+        if missing and not any(a.lower() in ' '.join(t for _, t, _ in items).lower() for a in missing):
+            path = next((p for p, _, _ in items if p.endswith('/argument')), items[0][0])
+            out.append(_finding('ranking', path, f'La firma pidió «{missing[0]}» para {items[0][2]} y la decisión es «{decision or "otra"}», pero el Audit no lo dice. '
+                                                 f'Indica lo que pidió la firma y por qué la decisión es distinta.'))
+    return _unique(out)

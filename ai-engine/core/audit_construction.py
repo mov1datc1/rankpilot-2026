@@ -170,7 +170,8 @@ def visible(text):
     """The words a reader sees in the Word file: same rules as the renderer."""
     value = re.sub(r'\*\*([^*\n]+)\*\*|\*([^*\n]+)\*', lambda m: m.group(1) or m.group(2), str(text or ''))
     value = re.sub(r'(?m)^\s*#{1,6}\s+', '', value)
-    return unicodedata.normalize('NFC', re.sub(r'\bnot_found\b', 'sin coincidencia exacta en la consulta', value))
+    from core.ranking_wording import visible_status
+    return unicodedata.normalize('NFC', visible_status(value))
 
 
 def _signature(value):
@@ -469,11 +470,8 @@ def position_statement(package, verification):
     if status in VERIFIED_STATUSES:
         return {'kind': 'verified', 'status': status, 'text': str(verification.get('message') or '').strip()}
     text = (f'Posición declarada por la firma: {declared}.' if declared else 'La firma no declaró una posición actual.')
-    if status == 'not_found':
-        text += (' La consulta acotada no encontró una coincidencia exacta en la tabla consultada; '
-                 'eso no confirma ni descarta reconocimiento en otras prácticas o ediciones.')
-    elif status:
-        text += ' La posición no está verificada contra la tabla oficial.'
+    from core.ranking_wording import firm_check
+    text += firm_check(status)
     return {'kind': 'declared', 'status': status or 'not_checked', 'text': text}
 
 
@@ -876,6 +874,14 @@ def _deterministic(state, plan, letter, content):
             'source_quote': '', 'artifact_quote': finding['sentence'],
             'message': 'El Audit llama socio a ' + finding['name'] + ' sin que su perfil confirme esa categoría profesional. '
                        'Usa «líder del asunto» o su cargo documentado.'})
+    # v1.0.131 root-cause inventory: the Audit's statements of confirmed facts (leading is
+    # not executing; declared and verified rankings) are checked in code, slot by slot, and
+    # repaired by the slot repair before any review.
+    from core.fact_check import audit_findings
+    for finding in audit_findings(state['package'], state.get('development') or {}, slot_texts(plan, content)):
+        defects.append({'code': 'UNSUPPORTED_CLAIM', 'severity': 'critical', 'scope': 'letter', 'owner': 'rankpilot',
+            'field_path': finding['path'].split('/')[0], 'slot_path': finding['path'], 'matter_id': None,
+            'source_quote': '', 'artifact_quote': '', 'message': finding['fault']})
     return defects
 
 

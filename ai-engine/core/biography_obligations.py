@@ -41,16 +41,21 @@ def biography_faults(package, strategy, proposal, index):
     from core.editorial_development import submission_voice_paths
     from core.role_evidence import identity
     candidate = proposal['candidates'][index]; faults = []
+    # v1.0.131: a final-stage B9 has no construction bindings (participation,
+    # personal and profile quotes, every required mandate); its facts, privacy,
+    # head function and category are still checked here.
+    from core.finale import governs
+    final = governs(proposal)
     from core.participation_contract import participation_errors
     faults.extend({'code':'participation_missing','detail':error}
-                  for error in participation_errors(package,strategy,candidate))
-    for binding in personal_bindings(package, candidate):
+                  for error in ([] if final else participation_errors(package,strategy,candidate)))
+    for binding in ([] if final else personal_bindings(package, candidate)):
         for issue in binding['issues']:
             faults.append({'code': issue, 'reference': binding['reference'],
                            'matter_id': binding['matter_id'], 'duplicate_with': binding['duplicate_with'],
                            'rejected_output_quote': binding['current_output_quote'] if issue=='output_quote_absent' else None})
     linked = {x.get('matter_id') for x in candidate.get('submission_case_coverage', [])}
-    if proposal.get('personal_quality_contract') == 'complete-personal-case-v1':
+    if proposal.get('personal_quality_contract') == 'complete-personal-case-v1' and not final:
         faults.extend({'code': 'required_matter_missing', 'matter_id': mid}
                       for mid in required_personal_matters(package, strategy, candidate) if mid not in linked)
     path = f'candidates/{index}/submission_bio'
@@ -62,7 +67,7 @@ def biography_faults(package, strategy, proposal, index):
     if index in missing_head_bios(package, proposal): faults.append({'code': 'confirmed_head_missing'})
     person = next((p for p in package.get('lawyers', [])
                    if identity(p.get('name') or p.get('fullName')) == identity(candidate.get('name'))), {})
-    faults.extend({'code': 'profile_evidence', 'detail': error} for error in profile_errors(person, candidate, package))
+    faults.extend({'code': 'profile_evidence', 'detail': error} for error in ([] if final else profile_errors(person, candidate, package)))
     if category_error(candidate): faults.append({'code': 'category', 'detail': category_error(candidate)})
     prefix = f'Calidad personal candidates/{index}:'
     faults.extend({'code': 'personal_quality', 'detail': error} for error in personal_quality_errors(package, strategy, proposal)

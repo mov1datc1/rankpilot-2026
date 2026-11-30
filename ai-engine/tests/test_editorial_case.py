@@ -179,3 +179,24 @@ class EditorialCaseTests(unittest.TestCase):
         self.assertLess(nodes.index('case'),nodes.index('development'))
         self.assertEqual(calls,['strategist','selection_reviewer','development','development','development','writer','editor'])
         self.assertEqual(state['case_requirements']['strategy_thesis'],'Tax disputes')
+
+
+# v1.0.131: these tests cover the construction-era B9/C2 path (field review of every
+# B9 obligation, its call sequence), kept behind RANKPILOT_FINALE=off. The final stage,
+# on by default, has its own graph tests in test_v131_finale.
+_FINALE_ENV = None
+
+
+def setUpModule():
+    import os
+    global _FINALE_ENV
+    _FINALE_ENV = os.environ.get('RANKPILOT_FINALE')
+    os.environ['RANKPILOT_FINALE'] = 'off'
+
+
+def tearDownModule():
+    import os
+    if _FINALE_ENV is None:
+        os.environ.pop('RANKPILOT_FINALE', None)
+    else:
+        os.environ['RANKPILOT_FINALE'] = _FINALE_ENV

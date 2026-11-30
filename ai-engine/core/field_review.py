@@ -4,7 +4,6 @@ Uses the final review's obligations, not a second editorial policy. Receipts bin
 source, instructions and actual output; an edit invalidates only its own unit.
 The final byte-bound document review remains independent and mandatory.
 """
-import copy
 import json
 import hmac
 import os
@@ -109,6 +108,9 @@ def units_for(state):
         if obligation['output_scope']=='audit' or obligation['id'].endswith('b9_audit_consistency'):
             continue
         path=obligation['field']
+        from core import finale
+        if finale.reviewed_later(path) and not proposal.get('finale_version'):
+            continue  # rewritten by the final stage, then judged against its contract
         text,_=execution_output(package,proposal,{},path)
         if not text.strip():
             raise ValueError('Field review cannot certify an absent output: '+path)
@@ -552,6 +554,23 @@ def advance(state):
         current={**state,'repair_continuation':None,'repair_strategy':strategy,'repair_feedback':defects,
                  'field_review_attempts':attempts,'field_review_repair_calls':calls+1,
                  'field_review_active_repair':sorted(paths)}
+        from core import finale
+        if finale.governs(state['development']) and state['development'].get('finale_version'):
+            # v1.0.131 final run: B9 findings went to the construction-era repairer and took four
+            # review-repair cycles. The final stage owns B9/C2 on every path.
+            owned=[d for d in defects if finale.owns(d)]
+            rest=[d for d in defects if not finale.owns(d)]
+            if owned:
+                development,rewrote,trace=finale.repair({**current,'repair_feedback':owned},state['development'])
+                current={**current,'trace':trace}
+                if not rest:
+                    from core.editorial_development import development_errors
+                    errors=development_errors(state['package'],state['strategy'],development)
+                    result={'development':development,'trace':trace,'errors':errors,'development_validated':not errors,
+                            'repair_report':{'corrected_paths':sorted(d['field_path'] for d in owned),'owner':'final_stage'}}
+                    return after_repair(current,result)
+                state={**state,'development':development}
+                defects=rest
         result=repair_rejected_development(current,state['development'],defects)
         return after_repair(current,result)
     from core.review_graph import invoke_role

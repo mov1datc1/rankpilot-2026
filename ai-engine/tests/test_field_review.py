@@ -67,7 +67,6 @@ class FieldReviewTests(unittest.TestCase):
         self.assertEqual(sorted(o['field'] for o in closed['field_review_observations']),sorted([other,institutional]))
 
     def test_one_grouped_call_repairs_several_fields_and_counts_once(self):
-        from core import field_review
         current=state();current.update(schedule(current));units=units_for(current)
         matters=[u for u in units if u['field'] in ('b10','c2')]
         self.assertEqual(len(matters),2,[u['field'] for u in units])
@@ -433,3 +432,24 @@ class ParallelReviewTests(unittest.TestCase):
                 state2={**state2,**advance(state2)}
         with patch('core.review_graph.invoke_role',side_effect=invoke):
             with self.assertRaises(RuntimeError):advance(state2)   # alone: normal bounded recovery, no silent loop
+
+
+# v1.0.131: these tests cover the construction-era B9/C2 path (field review of every
+# B9 obligation, its call sequence), kept behind RANKPILOT_FINALE=off. The final stage,
+# on by default, has its own graph tests in test_v131_finale.
+_FINALE_ENV = None
+
+
+def setUpModule():
+    import os
+    global _FINALE_ENV
+    _FINALE_ENV = os.environ.get('RANKPILOT_FINALE')
+    os.environ['RANKPILOT_FINALE'] = 'off'
+
+
+def tearDownModule():
+    import os
+    if _FINALE_ENV is None:
+        os.environ.pop('RANKPILOT_FINALE', None)
+    else:
+        os.environ['RANKPILOT_FINALE'] = _FINALE_ENV

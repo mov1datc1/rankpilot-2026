@@ -4,7 +4,7 @@ from pydantic import ValidationError
 from openai.lib._pydantic import to_strict_json_schema
 from utils.schema_limits import bounded_reference_schema
 from core import reserve_comparisons as rc
-from core.editorial_construction import advance, schemas, source_key, digest, validate_plan, VERSION
+from core.editorial_construction import advance, schemas, source_key, digest, VERSION
 from core.editorial_case import prepare_case
 from construction_fixture import answer, project
 from test_biography_depth import depth_case

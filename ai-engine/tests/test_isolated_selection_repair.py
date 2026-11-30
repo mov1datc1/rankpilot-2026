@@ -1,7 +1,7 @@
 import copy
 import unittest
 from unittest.mock import patch
-from core.selection_review import review_selection,can_repair_selection,rebind_selection_diagnostics,SELECTION_DIAGNOSTIC_CONTRACT,repair_selection
+from core.selection_review import review_selection,can_repair_selection,rebind_selection_diagnostics,repair_selection
 from core.review_graph import create_review_graph
 import test_selection_comparison_evidence as comparison_fixture
 from selection_answer_fixture import repair_answer

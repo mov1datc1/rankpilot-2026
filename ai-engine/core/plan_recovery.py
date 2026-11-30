@@ -24,8 +24,6 @@ def _core(strategy):
     return [d['matter_id'] for d in strategy.get('matters', []) if d.get('disposition') == 'core']
 
 
-def _reserves(strategy):
-    return [d['matter_id'] for d in strategy.get('matters', []) if d.get('disposition') == 'reserve']
 
 
 def _decision(strategy, matter_id):
@@ -69,13 +67,6 @@ def _fallback_quote(strategy, register, matter_id, *preferred):
     return _record_quote(matter)
 
 
-def plan_errors(package, strategy, plan):
-    from core.editorial_construction import validate_plan
-    try:
-        validate_plan(package, strategy, plan)
-        return []
-    except ValueError as error:
-        return [e for e in str(error).split('; ') if e]
 
 
 def _fallback_candidate(package, name):

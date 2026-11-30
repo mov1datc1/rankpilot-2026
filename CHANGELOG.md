@@ -1,3 +1,118 @@
+## 1.0.131: cleanup of code that no longer runs, and a final stage that writes B9 and C2 from the finished case, on by default
+
+**Diagnosis across 17 saved runs (five practices, several firms).**
+- Writing every section costs 0.4-1.5 USD per case. Field review plus repair costs 0.4-4.7 USD, 55-65 % of the case.
+- B9 and C2 are 80 % of the fields sent to repair (52 B9 and 18 C2, against 7 B10 and 11 matters).
+- The rubric has scored B9 2/5 in every version since 1.0.126.
+- Cause, in the structure rather than the wording:
+  - B9 is written in parallel with the work highlights and before B10, and C2 in the same call as B10, so neither knows what the other sections say.
+  - Their prompts and review obligations demand every mandate, every profile unit and a literal quote of each in the B9 (one `personal_case` obligation per mandate, Audit-to-B9 consistency, "preserve every substantive mandate").
+  - The writer inventories to pass review, and the reviewer sends back whatever it left out.
+
+**Cleanup (cleanup plan, phases 1-2).**
+- About 11,400 lines of engine code that no longer ran: the retired 21-node pipeline, its prompts, schemas and validators, and an execution instruction built at import but never sent to a model.
+- Seven frontend files nothing imported.
+- The documentation of the retired flow.
+- Tests of removed code are dropped; every test of live code stays.
+
+**Final stage (`core/finale.py`, on by default; `RANKPILOT_FINALE=off` returns to the previous path).**
+- B9 and C2 are written last, in the writer node, from the decided case, the finished work highlights and B10. The Audit then reads them.
+- A presented lawyer's B9 makes the individual case with at most three of their own mandates as proofs, led work first. The B9s and the profiles of lawyers not presented are written in parallel; C2 follows and receives B10 and the B9s as text already said.
+- Confidential client names and figures are withheld from every writer input in code.
+- Checks in code only, since a model check failed sound sections and its rewrites erased substance:
+  - confidential names and figures;
+  - a B9 that narrates its own argument;
+  - a C2 that asks for a band or a movement ("presented as Entry-band candidates", "reconsideration of ... position"). A positioning stated as the conclusion of the evidence stays valid.
+  - At most one rewrite of a section that fails. Internal proof labels are stripped.
+- C2 never states an unverified directory table or coverage as fact.
+- After a local full run (one case; first pass 3.25 USD against 6.72 on 1.0.126; the judge did not approve):
+  - The stage's B9 and C2 now pass the same prose rules as the construction. The stage wrote after them, and "first-time recognition" came back in C2 (a regression of 1.0.119).
+  - The C2 check also finds a recognition petition ("the record supports recognition of the practice", "merits inclusion"). "Recognition of foreign judgments" is law, not a petition.
+  - Each B9 proof carries what the source says the team or the firm did. The B9 keeps the lawyer as the one who leads. A code check finds a B9 that makes the lawyer the author of that work ("leads the challenge, advancing arguments ...") unless the source says the lawyer did it.
+- The field review no longer reviews or repairs B9 and C2 before the stage rewrites them.
+- The final judge checks the stage's contract:
+  - `finale:{i}:b9`: supported facts, at most three proofs, no demand for other mandates;
+  - `finale:{i}:audit`: the Audit agrees with the B9;
+  - `finale:c2`.
+  - These replace the inventory obligations (`personal_case`, `depth`, `profile`, `b9_audit_consistency`, the per-argument C2). The confirmed department head is still checked.
+- Development validation, repair targeting and B9 acceptance no longer require the construction's literal profile, personal and C2 quotes in the rewritten text. The stage's code findings are release errors instead.
+- Each section can use its own model (`RANKPILOT_FINALE_C2_MODEL`, `RANKPILOT_FINALE_B9_MODEL`). A `claude-*` value goes through `utils/anthropic_role.py`, with the same prompt, strict JSON output, and usage and cost in the trace. The default is the graph's model.
+- Paid evidence on saved runs: Claude Opus won C2 in 7 of 7 blind pairwise judgments; the graph's model won the B9. In a graph probe, the presented B9s passed the final judge with no defect.
+
+**One blocking fact check (root-cause inventory of 30 Nov: 172 final-judge defects in 16 saved verdicts and two probes).**
+- About 107 of about 140 defects were facts the application already held in structured form (fact sheet, 1.0.117). The sheet reached the writers as prompt text only, and the final judge was the one place that compared the prose with it. The same fact was also written by several independent pieces of code, and B9/C2 carried two contracts.
+- `core/fact_check.py` checks every generated field in code against those facts, before any review:
+  - privacy: confidential client names, figures, and a size given to a confidential amount;
+  - actor: a co-led mandate written as led alone; the team's work written as the lawyer's (Submission); a verb of personal execution in the Audit unless the source attributes the act to the person by name;
+  - ranking: an entry band for a lawyer the firm declares ranked; an unverified table stated as fact; "sin ranking declarado" for a declared ranking; "no encontró coincidencia" when the check was unavailable; the firm's own category request not stated in the Audit when the decision differs;
+  - C2 petitions, an unconfirmed department head, and a contested fact stated in a matter.
+- Blocking: each finding names the field that owns it and its exact correction.
+  - B9 and C2 are rewritten by the final stage, at most twice, then kept as an observation.
+  - Audit slots go to the Audit slot repair; categories, B10 and matters go to the development repairer.
+- The construction-era repairer never rewrites the final stage's B9/C2. A final-judge defect, a code finding or a validation error on them is rewritten by the stage under its own contract, once per defect (idempotent across continuations).
+- The construction's literal B9/C2 quotes are retired in one place when the stage writes. A former-employer mention is bound to the new B9 sentence that names it, so the renderer still keeps it.
+- A mandate the source forbids describing publicly is never a B9 proof or C2 evidence.
+- Python and Node share one same-entity test that ignores a dotted company form ("C.A.", "S.A. de C.V.").
+- Free replay on the 16 saved runs: the code flags the same family in runs holding 70 of the 118 judge defects of the four fact families, including every Audit sentence of the 16-defect execution family and the three firm requests of the Tax letter. Most of the rest were renderer defects fixed in 1.0.115 and 1.0.121, slots now structural, or a judge policy that is not a stored fact.
+
+**Audit.**
+- The shared-decision Audit has one required slot per additional matter leader, rendered under "Otros líderes de asunto evaluados internamente". Its schema previously had no place for them.
+ plan decides each lawyer's proof of each mandate; B9 and C2 cite it
+
+The 1.0.129 checks did not stop B9 from re-telling the matters. Three paid passes on the saved Public Law run found three ways around surface rules:
+- first the team or the matter as the subject of each sentence;
+- then 50-60-word sentences with the lawyer as subject;
+- with the 45-word limit, subordinate clauses ("…where the team prepared and coordinated expert testimony…").
+
+The rubric kept B9, complementarity and C2 function at 2/5. The cause was the input, not the rules: the B9 writer received the full narrative of every mandate and re-told it. C2 was argued from the same narratives as B10.
+
+- **Proof clauses in the plan.** The shared plan, which reads every record, now gives each lawyer's supporting mandate a `proof_clause`: one clause of at most 25 words with the lawyer's own contribution and its result or current stage. It names no client and no confidential figure, and never re-tells the matter. Every selected mandate that names the lawyer, as lead or as team member, gets one, with the actual role.
+- **B9 receives the clause, not the narrative.** A mandate with a usable clause reaches the B9 writer as its identity, roles, stage, value and restrictions plus the clause, without its narrative fields. Its decisive passages are no longer sent either. The writer is told to cite it once, as that proof, inside a sentence about the lawyer. A missing or overlong clause (over 35 words) falls back to the full record, as before, so a weak plan never stops the case.
+- **C2 receives the presented lawyers' clauses** and cites their mandates through them when it argues for a lawyer.
+- **Clauses are shared decisions.** A repair writes prose, never the plan: a repaired candidate keeps the plan's clauses, cannot add one, and is not rejected for omitting one. An entry without a clause serialises exactly as before.
+- **Fixes from the first paid probe of 1.0.130** (0.895 USD; the B9s no longer re-told the matters and passed the narration checks):
+  - The plan skipped two reserve mandates of a presented lawyer, and B9 narrated them from their full records. One small call (`proofs`, about 0.015 USD) now completes the clauses the plan left out: every eligible mandate whose record names the lawyer. Presented lawyers come first, with at most 40 clauses. It runs only for a plan that wrote clauses, so a plan saved before 1.0.130 continues as before. A failed completion is never re-bought and never stops the case.
+  - Clauses were generic ("leads the ongoing regulatory and permitting mandate"), and B9 pasted them after a lead-in that announced them. The clause now carries the legal mechanism in a few words. B9 rephrases it without a lead-in and groups team participations in one or two sentences.
+  - A 215-word B9 labelled "source limited" failed the depth gate, which would have triggered a paid repair. A B9 at the argument length (200 words) is now settled as developed in code, the rule the gate applies.
+- **Cost.** On the saved Public Law run, the B9 writers would read about 9,000 input tokens of mandate records instead of about 51,500, roughly 0.08 USD less per case before self-corrections. The plan writes a few hundred more tokens.
+
+Validation:
+- Python 1,223 tests OK (new `test_v130_proof_clauses.py`).
+- Third paid pass of 1.0.129 (0.335 USD, before this change): rubric 29/40. One presented B9 met the 45-word limit but re-told the matters in subordinate clauses; the other was unchanged after its self-correction.
+- First paid probe of 1.0.130 (0.895 USD; rubric not run within the 1 USD cap): no B9 re-tells a matter (narration and overlap checks clean; longest sentences 29 and 32 words). Its three defects are fixed above; the fixes are not yet paid-validated.
+
+## 1.0.129: every section proves with mandates in a clause; the original C2 argument is kept
+
+The rubric on the 1.0.127 probe left three criteria weak: B9 re-told the matters (2/5), the sections shared the same narrative (complementarity 2/5) and C2 lost the original argument about the firm's lawyers (3/5). The cause was in the code. The B9 writer already said "never re-tell", but three later pieces still asked for the opposite:
+- the B9 shape check asked for themes "opened by the mandate (client problem, legal obstacle, own action, result)" and to "keep every fact";
+- the field reviewer's obligation asked B9 to "develop the contribution, distinctive issue and result" of each mandate;
+- the Audit-consistency obligation asked that each contribution "be developed" in B9.
+
+The reviewer and repair then lengthened every B9 again. No check looked for a section narrating a work highlight a second time. The plan recorded the original strategy only from B10, so the C2 argument (consolidated leadership, named lawyers' autonomy) was folded into it.
+
+- **One B9 contract across roles.** The writer, the shape check, the field reviewer, the Audit-consistency obligation and repair all ask for the same thing: the mandate as proof of the lawyer's case, as a clause with the own contribution and the result. A compact proof clause meets the obligation; no reviewer asks B9 for the legal problem, the procedure or the team's steps.
+- **No section re-tells a work highlight** (checked in code before review, with one self-correction and then an observation). A B9, B10 or C2 with two or more long sentences that share most of their terms with a sentence of section D/E is corrected. On saved runs this flags 21 of 31 presented B9s and the B10/C2 of most cases, as the editorial owner's reviews did.
+- **The original C2 argument is kept.** The plan records the B10 thesis and, separately, the C2 argument: the aspect to reconsider, its grounds and the lawyers it names. A C2 that drops a lawyer the original C2 argues for is corrected. A lawyer not presented now stays in the C2 as growing responsibility and bench depth, never as a nomination.
+
+- **Review loops** (measured with the graph-flow data of 10 saved runs). A case costs 5.27 USD on average: the field reviewer 1.91 (12.3 calls of about 26,000 input tokens), the judge 0.94, repair 0.55, and writing only about 1.05.
+  - B9 is the field most often re-reviewed (25 times) and the one the judge most often sends back (9 of 23 fields). The B9 contract above addresses it.
+  - "Omission" is the most frequent defect: 51 cases. About half asked the matter narrative to repeat what the form's own cells carry: the leads' titles and committee roles, the cross-border answer and its jurisdictions. The writer, the field reviewer, repair and the judge now read that those cells are not omissions, and the two matter obligations say so.
+  - The prompt cache is not the lever: the part common to all calls of one role in a case is about 20% of each call, so it would save about 0.10 USD per case. It is not changed.
+
+- **Narration checks from the paid probe.** The overlap check caught copied sentences, not paraphrases. Two more checks were added:
+  - A B9 is corrected when two or more of its sentences have the team, the firm or the matter as subject, or when a sentence runs over 45 words. The first rule alone was answered by folding the same narration into 50-60-word sentences with the lawyer as subject.
+  - A C2 is corrected when two or more of its sentences have a matter as subject.
+  - When the original C2 argues from people, that argument, one lawyer at a time, is the C2's evidence.
+
+Validation:
+- Python 1,211 tests OK (new `test_v129_sections.py`).
+- Free replay on 9 saved runs and on the 1.0.127 probe.
+- Paid probe on the saved Public Law run (1.43 USD), first pass only. Rubric: 27/40, against 24/40 for 1.0.127 and 15/40 for the saved 1.0.126 run. Audit-Submission coherence went from 2 to 5 and the original strategy from 3 to 4. B9 (2/5) and complementarity (2/5) did not move.
+- A second pass of the two presented B9s and B10/C2 with the narration checks:
+  - the C2 now follows the original argument (current coverage, one paragraph per lawyer, the bench as depth, one conclusion) and passes every check;
+  - the B9s passed the subject rule only by writing 50-60-word sentences. That pass came before the 45-word limit, which is not yet paid-validated.
+- The effect on the review loops shows only in a full run.
+
 ## 1.0.128: graph flow for administrators
 
 A new **Administration → Graph flow** page shows what happened in every block of a case, in the style of a path exploration. Only ADMIN and SUPERADMIN users can open it: the server checks the role on both pages and on every query. It is read-only: no model call and no write.

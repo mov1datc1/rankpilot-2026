@@ -9,7 +9,7 @@ from utils.literal_source import table_text_view
 from core.section_limits import B10_MAX_WORDS
 import copy
 from typing import Literal
-from pydantic import BaseModel, Field, create_model
+from pydantic import BaseModel, Field, create_model, model_serializer
 
 DEVELOPMENT_VERSION = 'editorial-development-v4'
 from core.biography_depth import BiographyDepth, DEPTH_CONTRACT, DEPTH_INSTRUCTION
@@ -17,12 +17,22 @@ from core.personal_quality import CategoryAssessment, PERSONAL_QUALITY_CONTRACT,
 from core.candidate_evidence import ProfileCoverage, profile_errors, category_error
 from core.role_evidence import ACTOR_INSTRUCTION
 from core.editorial_execution import PersonalCaseLink, InstitutionalLink, EXECUTION_CONTRACT, execution_errors
-from core.editorial_case import EditorialCase, support_ids as eligible_support_ids, additional_leaders, case_errors, prepare_case
+from core.editorial_case import EditorialCase, support_ids as eligible_support_ids, case_errors
 
 class SupportingMatter(BaseModel):
     matter_id: str
     personal_role: str
     source_quote: str
+    # v1.0.130: decided by the shared plan; B9 and C2 cite the mandate through it.
+    proof_clause: str = Field(default='', description='Internal, in English: ONE clause of at most 25 words with this lawyer\'s own contribution to this mandate, its legal mechanism in a few words and its result or exact current stage, the proof B9 and C2 cite. No client name, no confidential figure, never the matter\'s legal problem, procedure or team narrative.')
+
+    @model_serializer(mode='wrap')
+    def _without_empty_proof(self, handler):
+        # An entry without a decided proof serialises exactly as before v1.0.130.
+        data = handler(self)
+        if isinstance(data, dict) and not data.get('proof_clause'):
+            data.pop('proof_clause', None)
+        return data
 
 class Candidate(BaseModel):
     name: str
@@ -72,7 +82,7 @@ class Development(BaseModel):
     target_rationale: str = Field(description='Preserve the requested target or explain any recommended change using evidence; distinguish objective from verified current ranking.')
     principal_strength: str
     principal_vulnerability: str
-    original_strategy: str = Field(default='', description='Internal, in Spanish: the central thesis of b10_source and c2_source (value proposition and positioning argument) in one or two sentences, whether it is stronger than what you would build from the mandates alone, and how B10 and C2 keep and strengthen it. Empty only when there is no original narrative.')
+    original_strategy: str = Field(default='', description='Internal, in Spanish, in two parts: (1) the B10 thesis of b10_source (its value proposition); (2) the C2 argument of c2_source (which aspect of the coverage it asks to reconsider and on what grounds, naming the lawyers it argues for). For each, whether it is stronger than what you would build from the mandates alone and how that section keeps and strengthens it; the C2 argument is never folded into the B10 thesis. Empty only when there is no original narrative.')
     hero_rationale: str = Field(description='Explain why this hero best proves the candidature relative to the strongest other selected mandate.')
     candidates: list[Candidate]
     comparisons: list[Comparison]
@@ -80,12 +90,8 @@ class Development(BaseModel):
     b10: str
     c2: str = Field(description='English firm-voice case for inclusion/coverage built from the selected evidence. No invented current ranking, band or external reputation.')
 
-EXECUTION_INSTRUCTION=''' Return execution_contract linked-editorial-execution-v1. For every biography actually included by the directory (all supplied Chambers profiles, including develop/do_not_present; Legal 500 only the nominated profiles it includes), submission_case_coverage must bind distinct personally attributed supporting mandates to original source_quote and actual submission_bio public_quote (all material personally led core mandates and substantive supporting work; there is no two-matter ceiling). Keep the nomination decision separate from biography quality. The Audit and this BIO must defend the same distinctive personal contributions. For every mandate described in the BIO, retain any supplied achieved result; do not change it into intended prevention or pending status. Supporting only two source links does not excuse incomplete additional work assertions. When an achieved interim/final result is supplied, execute it; an ongoing mandate or intended stability cannot replace an achieved result. Develop their specific legal contribution, issue and evidenced result or actual pending position in natural B9 prose, retaining material career credentials; a specialty list is not the personal argument. Do not invent an outcome to fill a link. Reserved sources remain eligible personal evidence. Keep confidential identities and identifying metrics out of public quotes. Return institutional_execution once per case_plan institutional argument, using its zero-based argument_index and exact b10_quote/c2_quote from their own fields. B10 demonstrates what the practice did and achieved; C2 explains what that evidence means for the directory's coverage, without copying the B10 passage or repeating a service catalogue. These links are internal verification metadata, not new text to publish. A separately confirmed department head must be described as leading the department/practice in B9; merely being Partner or leading an individual mandate is insufficient.'''
 
-EXECUTION_INSTRUCTION += ' Preserve material career roles even when their original sentence also contains a promotional comparison: retain the role through its actual public_quote, keep the complete original source_quote internally, and withdraw unverified national-superiority or reputation claims from public prose. Do not mechanically copy such comparisons merely to preserve a credential. In B10/C2, do not collectively describe a list as partners when it includes leaders whose partner status is unknown; use neutral lawyer/team leadership and preserve actual individual roles.'
 
-EXECUTION_INSTRUCTION += ' For each personal mandate, execute every available achieved result in safe public generalisation; an ongoing status or a goal cannot substitute for an achieved result supplied by the source. Use pending relief only when no result is supplied.'
-EXECUTION_INSTRUCTION += ' Every present candidate B9 must execute the highest-priority canonical core mandate personally led by that lawyer, alongside distinct existing personal evidence. Do not omit that primary source merely because other supporting cases have easier prose. Preserve all explicit narrative financial context in confidential E2, distinguishing source project cost, claim/exposure and legal matter value with their original currencies. Never move identifying metrics into public sections.'
 
 TASK = '''Develop the complete editorial case, not a summary of the register. If repair_feedback is supplied, repair the identified defects in previous_development and preserve unaffected source-backed content.
 Keep requested_target and objectives distinct from current_band and official observations. Preserve a supplied target as an objective or explicitly justify a recommended change in target_rationale. Preserve useful source-backed career history without treating it as current matter leadership. Use category_rationale to explain each proposed category and any change to the input suggestedRank. Generic labels such as Individual ranking candidate are not a category; use a reasoned specific category or Category pending with the exact gap, without guessing eligibility.
@@ -149,8 +155,6 @@ AUDIT_VOICE = re.compile(
     re.I,
 )
 
-def sanitize_completion_status(status):
-    return sanitize_narrative_voice(str(status or ''))
 
 
 def sanitize_narrative_voice(text):
@@ -352,7 +356,9 @@ def development_errors(package, strategy, proposal):
         category_problem=category_error(candidate) if proposal.get('version')==DEVELOPMENT_VERSION else None
         if category_problem:
             errors.append(category_problem+': '+str(candidate.get('name')))
-        if proposal.get('version')==DEVELOPMENT_VERSION:
+        if proposal.get('version')==DEVELOPMENT_VERSION and not governs(proposal):
+            # v1.0.131: the final stage rewrites B9 from the decided case; the
+            # construction's literal profile quotes no longer describe its text.
             errors.extend('Perfil B9: '+str(candidate.get('name'))+': '+e for e in profile_errors(person,candidate,package))
         support=candidate.get('supporting_matters',[])
         support_ids=[item.get('matter_id') for item in support]
@@ -387,9 +393,34 @@ def development_errors(package, strategy, proposal):
         if not item.get('incremental_contribution') or not item.get('tradeoff'):errors.append('Comparación sin contribución incremental y contrapartida.')
     if proposal.get('version') in ('editorial-development-v3', DEVELOPMENT_VERSION):
         errors.extend(case_errors(package, strategy, proposal))
+    # v1.0.131: after the final stage, B9 and C2 are checked against ITS contract
+    # (code findings in core/finale.py and the finale:* obligations of the final
+    # judge), not against the construction's literal bindings into the old text.
     errors.extend(execution_errors(package,proposal,strategy))
     errors.extend(personal_quality_errors(package,strategy,proposal))
+    if proposal.get('finale_version'):
+        from core.finale import code_findings
+        errors.extend('Etapa final '+key+': '+fault for key,faults in code_findings(package,strategy,proposal).items() for fault in faults)
+    # v1.0.131 root-cause inventory: every generated field is checked in code against the
+    # case's confirmed facts before any review (blocking). B9/C2 belong to the final stage
+    # when it is on: checked above once written, skipped before it writes them.
+    errors.extend('Hecho del caso '+f['path']+': '+f['fault'] for f in fact_findings(package,strategy,proposal))
+    if governs(proposal) and not proposal.get('finale_version'):
+        # Before the final stage writes them, B9 and C2 are drafts it will replace: no
+        # error addressed to them blocks the case (v1.0.131 final run rejected a development
+        # on the construction's B9 inventory rules).
+        errors=[e for e in errors if not re.search(r'(?:candidates/\d+/submission_bio|\bc2)\s*$',str(e))]
     return errors
+
+
+def governs(proposal):
+    from core.finale import governs as stage_governs
+    return stage_governs(proposal)
+
+
+def fact_findings(package, strategy, proposal):
+    from core import fact_check, finale
+    return fact_check.findings(package,strategy,proposal,skip_b9_c2=bool(proposal.get('finale_version')) or finale.enabled())
 
 
 def development_contract(package, strategy, personal_quality=False, biography_depth=False):
@@ -505,6 +536,13 @@ def develop_proposal(state):
             'development_recheck_report':{'provider_calls':0,'source_and_strategy_reused':True}}
     if previous and state.get('development_reusable'):
         bound=bind_development(state['package'],previous)
+        finale_rewrote=False
+        if bound.get('finale_version'):
+            # v1.0.131: B9 and C2 written by the final stage are repaired by it, for the final
+            # judge's defects and for its own code findings; the rest follows the normal path.
+            from core import finale
+            bound,finale_rewrote,trace=finale.repair(state,bound)
+            state={**state,'trace':trace,'repair_feedback':[d for d in state.get('repair_feedback',[]) if not finale.owns(d)]}
         errors=development_errors(state['package'],state['strategy'],bound)
         # A successfully applied delta is persisted even if local validation
         # rejects one residual field. Repair that residual before reusing the
@@ -559,7 +597,8 @@ def develop_proposal(state):
             from core.editorial_repair import repair_rejected_development
             return repair_rejected_development({**state,'repair_feedback':semantic},bound,semantic)
         if not errors:
-            return {'development':bound,'errors':[],'development_validated':True}
+            return {'development':bound,'errors':[],'development_validated':True,
+                    **({'trace':list(state.get('trace',[])),'repair_feedback':state.get('repair_feedback',[])} if finale_rewrote else {})}
         from core.editorial_repair import repair_targets, repair_development
         targets=repair_targets(state['package'],state['strategy'],bound)
         if targets:

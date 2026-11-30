@@ -139,7 +139,7 @@ class SourceReconciliationTests(unittest.TestCase):
         self.assertEqual(result['findings'],[])
 
     def test_nonpartner_count_is_not_silently_promoted_to_qualified_lawyers(self):
-        from utils.filing_extraction import extract_filing_fields, resolve_filing_fields
+        from utils.filing_extraction import resolve_filing_fields
         text='Non-partners who spend at least 50% of their time in this department | 23'
         unit={'id':'admin','text':text,'existing':[]}
         read=UnitRead(unit_id='admin',matters=[],lawyers=[],administration=facts(ADMIN_FIELDS),filing=[{'field':'numLawyers','number_value':23,'source_quote':text}])

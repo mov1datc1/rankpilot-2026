@@ -1,4 +1,3 @@
-import fitz  # PyMuPDF
 from docx import Document
 import os
 import re
