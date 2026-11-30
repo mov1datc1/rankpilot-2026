@@ -80,7 +80,8 @@ def own_directory_commentary(name, literal, package):
 
 def personal_quality_errors(package, strategy, proposal, final_stage=None):
     if final_stage is None:
-        final_stage = bool(proposal.get('finale_version'))
+        from core.finale import governs
+        final_stage = governs(proposal)
     if proposal.get('personal_quality_contract') != PERSONAL_QUALITY_CONTRACT:
         return []
     from core.role_evidence import identity

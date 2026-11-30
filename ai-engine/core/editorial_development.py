@@ -356,7 +356,7 @@ def development_errors(package, strategy, proposal):
         category_problem=category_error(candidate) if proposal.get('version')==DEVELOPMENT_VERSION else None
         if category_problem:
             errors.append(category_problem+': '+str(candidate.get('name')))
-        if proposal.get('version')==DEVELOPMENT_VERSION and not proposal.get('finale_version'):
+        if proposal.get('version')==DEVELOPMENT_VERSION and not governs(proposal):
             # v1.0.131: the final stage rewrites B9 from the decided case; the
             # construction's literal profile quotes no longer describe its text.
             errors.extend('Perfil B9: '+str(candidate.get('name'))+': '+e for e in profile_errors(person,candidate,package))
@@ -405,7 +405,17 @@ def development_errors(package, strategy, proposal):
     # case's confirmed facts before any review (blocking). B9/C2 belong to the final stage
     # when it is on: checked above once written, skipped before it writes them.
     errors.extend('Hecho del caso '+f['path']+': '+f['fault'] for f in fact_findings(package,strategy,proposal))
+    if governs(proposal) and not proposal.get('finale_version'):
+        # Before the final stage writes them, B9 and C2 are drafts it will replace: no
+        # error addressed to them blocks the case (v1.0.131 final run rejected a development
+        # on the construction's B9 inventory rules).
+        errors=[e for e in errors if not re.search(r'(?:candidates/\d+/submission_bio|\bc2)\s*$',str(e))]
     return errors
+
+
+def governs(proposal):
+    from core.finale import governs as stage_governs
+    return stage_governs(proposal)
 
 
 def fact_findings(package, strategy, proposal):

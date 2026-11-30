@@ -298,7 +298,13 @@ class Validation(unittest.TestCase):
         proposal = {'case_plan': {'institutional_arguments': [{}]}, 'b10': 'Delta Legal is known for tax controversy.',
                     'c2': 'The coverage does not reflect our controversy work.',
                     'institutional_execution': [{'argument_index': 0, 'b10_quote': 'Delta Legal is known for tax controversy.', 'c2_quote': 'an old C2 passage'}]}
-        self.assertTrue(any('c2_quote' in e for e in institutional_errors(proposal)))
+        import os
+        previous = os.environ.get('RANKPILOT_FINALE')
+        os.environ['RANKPILOT_FINALE'] = 'off'  # the construction contract binds only without the stage
+        try:
+            self.assertTrue(any('c2_quote' in e for e in institutional_errors(proposal)))
+        finally:
+            os.environ.pop('RANKPILOT_FINALE') if previous is None else os.environ.__setitem__('RANKPILOT_FINALE', previous)
         self.assertEqual(institutional_errors({**proposal, 'finale_version': finale.VERSION}), [])
         broken = {**proposal, 'finale_version': finale.VERSION, 'institutional_execution': [{'argument_index': 0, 'b10_quote': 'gone', 'c2_quote': ''}]}
         self.assertTrue(any('b10_quote' in e for e in institutional_errors(broken)))  # B10 is still bound

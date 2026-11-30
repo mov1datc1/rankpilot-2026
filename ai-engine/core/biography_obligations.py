@@ -44,7 +44,8 @@ def biography_faults(package, strategy, proposal, index):
     # v1.0.131: a final-stage B9 has no construction bindings (participation,
     # personal and profile quotes, every required mandate); its facts, privacy,
     # head function and category are still checked here.
-    final = bool(proposal.get('finale_version'))
+    from core.finale import governs
+    final = governs(proposal)
     from core.participation_contract import participation_errors
     faults.extend({'code':'participation_missing','detail':error}
                   for error in ([] if final else participation_errors(package,strategy,candidate)))

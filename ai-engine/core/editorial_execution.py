@@ -81,7 +81,9 @@ def personal_case_errors(package,candidate,strategy=None):
     return errors
 
 def institutional_errors(proposal, final_stage=None):
-    if final_stage is None:final_stage=bool(proposal.get('finale_version'))
+    if final_stage is None:
+        from core.finale import governs
+        final_stage=governs(proposal)
     expected=set(range(len(proposal.get('case_plan',{}).get('institutional_arguments',[]))))
     links=proposal.get('institutional_execution',[]);ids=[link.get('argument_index') for link in links]
     errors=[]
@@ -102,7 +104,9 @@ def institutional_errors(proposal, final_stage=None):
     return errors
 
 def execution_errors(package,proposal,strategy=None,final_stage=None):
-    if final_stage is None:final_stage=bool(proposal.get('finale_version'))
+    if final_stage is None:
+        from core.finale import governs
+        final_stage=governs(proposal)
     if proposal.get('execution_contract')!=EXECUTION_CONTRACT:return []
     errors=institutional_errors(proposal,final_stage)
     for c in ([] if final_stage else proposal.get('candidates',[])):

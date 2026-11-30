@@ -180,6 +180,20 @@ class Ownership(unittest.TestCase):
         self.assertFalse([k for k in targets if k == 'c2' or k.endswith('/submission_bio')])
 
 
+class Governs(unittest.TestCase):
+    def test_the_stage_governs_b9_and_c2_before_it_writes_them_when_it_is_on(self):
+        import os
+        previous = os.environ.get('RANKPILOT_FINALE')
+        try:
+            os.environ['RANKPILOT_FINALE'] = 'on'
+            self.assertTrue(finale.governs({}))
+            os.environ['RANKPILOT_FINALE'] = 'off'
+            self.assertFalse(finale.governs({}))
+            self.assertTrue(finale.governs({'finale_version': finale.VERSION}))
+        finally:
+            os.environ.pop('RANKPILOT_FINALE') if previous is None else os.environ.__setitem__('RANKPILOT_FINALE', previous)
+
+
 class SameEntity(unittest.TestCase):
     def test_a_dotted_company_form_is_not_part_of_the_name(self):
         from core.client_identity import same_entity, tokens

@@ -221,7 +221,8 @@ def repair_targets(package, strategy, proposal):
         anchor=primary_lead_anchor(package,strategy,candidate)
         # v1.0.131: after the final stage the construction's B9 bindings no longer
         # describe the text; only the category and the support remain checked here.
-        final=bool(proposal.get('finale_version'))
+        from core.finale import governs
+        final=governs(proposal)
         profile_faults=[] if final else profile_errors(person,candidate,package)
         from core.personal_quality import personal_quality_errors
         quality_faults=[e for e in personal_quality_errors(package,strategy,proposal) if e.startswith(f'Calidad personal candidates/{i}:')]
@@ -373,7 +374,8 @@ def repair_targets(package, strategy, proposal):
         if path.startswith('matters/'):evidence=register.get(proposal['matters'][int(path.split('/')[1])].get('matter_id'),{})
         elif path.startswith('candidates/'):evidence=roster.get(_norm(proposal['candidates'][int(path.split('/')[1])].get('name')),{})
         add(path,value,finding['fault'],evidence)
-    if proposal.get('finale_version'):
+    from core.finale import governs
+    if governs(proposal):
         # v1.0.131: the final stage owns B9 and C2 (core.finale.repair); the construction-era
         # repairer never rewrites them (it brought back what the stage forbids, 30 Nov).
         targets={k:v for k,v in targets.items() if not re.fullmatch(r'candidates/\d+(?:/submission_bio)?|c2',k)}
@@ -642,7 +644,8 @@ def repair_development(state, proposal, targets):
     people={str(p.get('name') or p.get('fullName')):p for p in state['package'].get('lawyers',[])}
     for i,candidate in enumerate(fixed.get('candidates',[])):
         path=f'candidates/{i}'
-        final=bool(fixed.get('finale_version'))  # v1.0.131: no construction bindings after the final stage
+        from core.finale import governs
+        final=governs(fixed)  # v1.0.131: the stage owns B9/C2
         profile=[] if final else profile_errors(people.get(candidate.get('name'),{}),candidate,state['package'])
         personal=personal_case_errors(state['package'],candidate,state['strategy']) if fixed.get('execution_contract')==EXECUTION_CONTRACT and not final else []
         # Use the same eligibility as initial repair. Output proof failures can

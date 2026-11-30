@@ -613,6 +613,13 @@ def obligations(package, strategy, proposal, result, register):
     return kept
 
 
+def governs(proposal):
+    """One decision, used by every validator and repairer (v1.0.131 final run): the stage owns
+    B9 and C2 once it has written them, and also before, when it is on, because it will
+    rewrite them. The construction-era B9/C2 contract never applies to such a case."""
+    return bool((proposal or {}).get('finale_version')) or enabled()
+
+
 def reviewed_later(path):
     """Before the final stage the field review skips what the final stage rewrites."""
     return enabled() and (path == 'c2' or path.endswith('/submission_bio'))
