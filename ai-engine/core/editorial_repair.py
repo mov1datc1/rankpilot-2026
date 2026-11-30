@@ -359,6 +359,24 @@ def repair_targets(package, strategy, proposal):
             if missing_contextual_amounts(matter,draft.get('text','')):
                 path=f'matters/{i}/text';old_problem=targets.get(path,{}).get('problem','')
                 add(path,draft.get('text',''),old_problem+' Preserve the explicitly reported financial evidence in this confidential narrative, with each original currency and concept. Distinguish project cost, exposure and legal matter value; never recast one as another. Keep the supported work, result and attribution. This does not authorize any public metric.',matter)
+    # v1.0.131: each code fact finding names the field that owns it; that field is a target
+    # with the exact correction (a blocking finding is never left without a repairer).
+    from core.editorial_development import fact_findings
+    for finding in fact_findings(package,strategy,proposal):
+        path=finding['path']
+        if path in targets:
+            targets[path]['problem']=str(targets[path].get('problem',''))+' '+finding['fault']
+            continue
+        try:value=repair_value_at(proposal,path)
+        except (KeyError,IndexError,TypeError,ValueError):continue
+        evidence={}
+        if path.startswith('matters/'):evidence=register.get(proposal['matters'][int(path.split('/')[1])].get('matter_id'),{})
+        elif path.startswith('candidates/'):evidence=roster.get(_norm(proposal['candidates'][int(path.split('/')[1])].get('name')),{})
+        add(path,value,finding['fault'],evidence)
+    if proposal.get('finale_version'):
+        # v1.0.131: the final stage owns B9 and C2 (core.finale.repair); the construction-era
+        # repairer never rewrites them (it brought back what the stage forbids, 30 Nov).
+        targets={k:v for k,v in targets.items() if not re.fullmatch(r'candidates/\d+(?:/submission_bio)?|c2',k)}
     return targets
 
 def candidate_output_repair_only(package,strategy,candidate,person,profile_faults,personal_faults):

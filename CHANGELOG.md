@@ -39,6 +39,22 @@
 - Each section can use its own model (`RANKPILOT_FINALE_C2_MODEL`, `RANKPILOT_FINALE_B9_MODEL`). A `claude-*` value goes through `utils/anthropic_role.py`, with the same prompt, strict JSON output, and usage and cost in the trace. The default is the graph's model.
 - Paid evidence on saved runs: Claude Opus won C2 in 7 of 7 blind pairwise judgments; the graph's model won the B9. In a graph probe, the presented B9s passed the final judge with no defect.
 
+**One blocking fact check (root-cause inventory of 30 Nov: 172 final-judge defects in 16 saved verdicts and two probes).**
+- About 107 of about 140 defects were facts the application already held in structured form (fact sheet, 1.0.117). The sheet reached the writers as prompt text only, and the final judge was the one place that compared the prose with it. The same fact was also written by several independent pieces of code, and B9/C2 carried two contracts.
+- `core/fact_check.py` checks every generated field in code against those facts, before any review:
+  - privacy: confidential client names, figures, and a size given to a confidential amount;
+  - actor: a co-led mandate written as led alone; the team's work written as the lawyer's (Submission); a verb of personal execution in the Audit unless the source attributes the act to the person by name;
+  - ranking: an entry band for a lawyer the firm declares ranked; an unverified table stated as fact; "sin ranking declarado" for a declared ranking; "no encontró coincidencia" when the check was unavailable; the firm's own category request not stated in the Audit when the decision differs;
+  - C2 petitions, an unconfirmed department head, and a contested fact stated in a matter.
+- Blocking: each finding names the field that owns it and its exact correction.
+  - B9 and C2 are rewritten by the final stage, at most twice, then kept as an observation.
+  - Audit slots go to the Audit slot repair; categories, B10 and matters go to the development repairer.
+- The construction-era repairer never rewrites the final stage's B9/C2. A final-judge defect, a code finding or a validation error on them is rewritten by the stage under its own contract, once per defect (idempotent across continuations).
+- The construction's literal B9/C2 quotes are retired in one place when the stage writes. A former-employer mention is bound to the new B9 sentence that names it, so the renderer still keeps it.
+- A mandate the source forbids describing publicly is never a B9 proof or C2 evidence.
+- Python and Node share one same-entity test that ignores a dotted company form ("C.A.", "S.A. de C.V.").
+- Free replay on the 16 saved runs: the code flags the same family in runs holding 70 of the 118 judge defects of the four fact families, including every Audit sentence of the 16-defect execution family and the three firm requests of the Tax letter. Most of the rest were renderer defects fixed in 1.0.115 and 1.0.121, slots now structural, or a judge policy that is not a stored fact.
+
 **Audit.**
 - The shared-decision Audit has one required slot per additional matter leader, rendered under "Otros líderes de asunto evaluados internamente". Its schema previously had no place for them.
  plan decides each lawyer's proof of each mandate; B9 and C2 cite it

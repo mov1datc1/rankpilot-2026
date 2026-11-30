@@ -401,7 +401,16 @@ def development_errors(package, strategy, proposal):
     if proposal.get('finale_version'):
         from core.finale import code_findings
         errors.extend('Etapa final '+key+': '+fault for key,faults in code_findings(package,strategy,proposal).items() for fault in faults)
+    # v1.0.131 root-cause inventory: every generated field is checked in code against the
+    # case's confirmed facts before any review (blocking). B9/C2 belong to the final stage
+    # when it is on: checked above once written, skipped before it writes them.
+    errors.extend('Hecho del caso '+f['path']+': '+f['fault'] for f in fact_findings(package,strategy,proposal))
     return errors
+
+
+def fact_findings(package, strategy, proposal):
+    from core import fact_check, finale
+    return fact_check.findings(package,strategy,proposal,skip_b9_c2=bool(proposal.get('finale_version')) or finale.enabled())
 
 
 def development_contract(package, strategy, personal_quality=False, biography_depth=False):
@@ -517,6 +526,13 @@ def develop_proposal(state):
             'development_recheck_report':{'provider_calls':0,'source_and_strategy_reused':True}}
     if previous and state.get('development_reusable'):
         bound=bind_development(state['package'],previous)
+        finale_rewrote=False
+        if bound.get('finale_version'):
+            # v1.0.131: B9 and C2 written by the final stage are repaired by it, for the final
+            # judge's defects and for its own code findings; the rest follows the normal path.
+            from core import finale
+            bound,finale_rewrote,trace=finale.repair(state,bound)
+            state={**state,'trace':trace,'repair_feedback':[d for d in state.get('repair_feedback',[]) if not finale.owns(d)]}
         errors=development_errors(state['package'],state['strategy'],bound)
         # A successfully applied delta is persisted even if local validation
         # rejects one residual field. Repair that residual before reusing the
@@ -571,7 +587,8 @@ def develop_proposal(state):
             from core.editorial_repair import repair_rejected_development
             return repair_rejected_development({**state,'repair_feedback':semantic},bound,semantic)
         if not errors:
-            return {'development':bound,'errors':[],'development_validated':True}
+            return {'development':bound,'errors':[],'development_validated':True,
+                    **({'trace':list(state.get('trace',[])),'repair_feedback':state.get('repair_feedback',[])} if finale_rewrote else {})}
         from core.editorial_repair import repair_targets, repair_development
         targets=repair_targets(state['package'],state['strategy'],bound)
         if targets:

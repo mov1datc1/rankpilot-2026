@@ -240,6 +240,31 @@ def _contested_hits(conflict, text):
     return found if len(found) == 2 else []
 
 
+def _requested_for(sentence, subject, package):
+    """The categories a request sentence asks for THIS lawyer. One sentence often asks for
+    several people ("Ms A deserves Band 1, Ms B should be listed in Band 2 and Ms C ... associate
+    to watch"): each category belongs to the lawyer named last before it, by a word of their
+    name that no other lawyer shares."""
+    from core.fact_sheet import _CATEGORY
+    names = [identity(p.get('name') or p.get('fullName') or '') for p in package.get('lawyers', [])]
+    counts = {}
+    for n in names:
+        for w in set(n.split()):
+            counts[w] = counts.get(w, 0) + 1
+    folded = identity(sentence)
+    spots = []
+    for n in names:
+        for w in [w for w in n.split() if len(w) >= 4 and counts.get(w) == 1]:
+            spots += [(m.start(), n) for m in re.finditer(r'(?<!\w)' + re.escape(w) + r'(?!\w)', folded)]
+    out = []
+    for m in _CATEGORY.finditer(sentence):
+        at = len(identity(sentence[:m.start()]))
+        before = [s for s in spots if s[0] < at]
+        if before and max(before)[1] == identity(subject):
+            out.append(m.group(0))
+    return out
+
+
 def _names_client(sentence, matter):
     from core.client_identity import client_aliases, register_names
     folded = identity(sentence)
@@ -296,4 +321,21 @@ def audit_findings(package, development, texts):
             out.append(_finding('ranking', path, f'Dice que {subject} no tiene ranking declarado, pero la firma declara «{declared}». Escribe que es una declaración de la firma no verificada en la tabla oficial.'))
         if status.get(key) and status[key] != 'not_found' and NOT_FOUND_ES.search(str(text)):
             out.append(_finding('ranking', path, f'Dice que la consulta no encontró coincidencia para {subject}, pero su estado es «{status[key]}». Escribe que la verificación oficial no estuvo disponible.'))
+    # The firm's own request for a lawyer (fact_sheet.firm_request): when the decision gives
+    # another category, the Audit states what the firm asked for and why it differs.
+    from core.fact_sheet import firm_requests, _CATEGORY
+    requests = firm_requests(package)
+    decisions = {identity(c.get('name')): str(c.get('suggested_ranking') or '') for c in (development or {}).get('candidates', [])}
+    by_person = {}
+    for path, text, subject in texts:
+        if subject:
+            by_person.setdefault(identity(subject), []).append((path, str(text or ''), subject))
+    for key, items in by_person.items():
+        asked = [c for s in requests.get(key, []) for c in _requested_for(s, items[0][2], package)]
+        decision = decisions.get(key, '')
+        missing = [a for a in dict.fromkeys(asked) if a.lower() not in decision.lower()]
+        if missing and not any(a.lower() in ' '.join(t for _, t, _ in items).lower() for a in missing):
+            path = next((p for p, _, _ in items if p.endswith('/argument')), items[0][0])
+            out.append(_finding('ranking', path, f'La firma pidió «{missing[0]}» para {items[0][2]} y la decisión es «{decision or "otra"}», pero el Audit no lo dice. '
+                                                 f'Indica lo que pidió la firma y por qué la decisión es distinta.'))
     return _unique(out)

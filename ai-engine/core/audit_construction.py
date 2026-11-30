@@ -876,6 +876,14 @@ def _deterministic(state, plan, letter, content):
             'source_quote': '', 'artifact_quote': finding['sentence'],
             'message': 'El Audit llama socio a ' + finding['name'] + ' sin que su perfil confirme esa categoría profesional. '
                        'Usa «líder del asunto» o su cargo documentado.'})
+    # v1.0.131 root-cause inventory: the Audit's statements of confirmed facts (leading is
+    # not executing; declared and verified rankings) are checked in code, slot by slot, and
+    # repaired by the slot repair before any review.
+    from core.fact_check import audit_findings
+    for finding in audit_findings(state['package'], state.get('development') or {}, slot_texts(plan, content)):
+        defects.append({'code': 'UNSUPPORTED_CLAIM', 'severity': 'critical', 'scope': 'letter', 'owner': 'rankpilot',
+            'field_path': finding['path'].split('/')[0], 'slot_path': finding['path'], 'matter_id': None,
+            'source_quote': '', 'artifact_quote': '', 'message': finding['fault']})
     return defects
 
 

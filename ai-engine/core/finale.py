@@ -28,7 +28,8 @@ from typing import List
 
 from pydantic import BaseModel, Field
 
-VERSION = 'finale-v6'
+VERSION = 'finale-v7'
+MAX_REWRITES = 2  # v1.0.131: blocking code check; after two rewrites the finding is a delivery observation
 PRESENTED_PROOFS = 3
 TEAM_PROOFS = 2
 B9_WORDS = (150, 350)
@@ -189,8 +190,8 @@ def proofs_for(package, development, candidate, limit):
     seen, ranked = set(), []
     for position, support in enumerate(candidate.get('supporting_matters') or []):
         mid = support.get('matter_id')
-        if not mid or mid in seen:
-            continue
+        if not mid or mid in seen or _matter(package, mid).get('public_use_restricted'):
+            continue  # a mandate the source forbids describing publicly is never a B9 proof
         seen.add(mid)
         role = str(support.get('personal_role') or '')
         clause = str(support.get('proof_clause') or '')
@@ -209,36 +210,10 @@ def proofs_for(package, development, candidate, limit):
     return proofs
 
 
-# Work the source attributes to the team, the firm or "we" (v1.0.131 full run: a B9 made the
-# lead partner the author of the team's legal arguments, "advancing legal-hierarchy arguments").
-TEAM_ACT = re.compile(r"\b(?:we|our\s+(?:[\w-]+\s+){0,3}?team|the\s+(?:[\w-]+\s+){0,3}?team|the\s+firm)\s+(?:also\s+|then\s+|successfully\s+)?"
-                      r"(?:argu|advanc|draft|develop|prepar|present|submit|fil|fram|built|build|rais|assert|contend|challeng|design|analy[sz])\w*", re.I)
-# The person made the author of such work: a participle hung on their lead role, or the act with them as subject.
-AUTHORED = re.compile(r"\b(?:lead|leads|led|leading|direct\w*|head\w*|coordinat\w*|oversee\w*|oversaw|steer\w*)\b[^.;]{0,160}?,\s*"
-                      r"(?P<act>(?:advanc|argu|draft|develop|prepar|present|submitt|fil|fram|build|rais|assert|contend|design|analy[sz])ing\b[^.;,]{0,60})", re.I)
-
-
 def team_work(matter):
-    """The source's sentences where the team or the firm did the work (at most three)."""
-    out = []
-    for sentence in re.split(r'(?<=[.!?])\s+|\n+', _source_lines(matter)):
-        sentence = sentence.strip()
-        if TEAM_ACT.search(sentence) and sentence not in out:
-            out.append(' '.join(sentence.split()[:45]))
-    return out[:3]
-
-
-def authored_team_work(package, candidate):
-    """B9 clauses that make the lawyer the author of work its proofs attribute to the team."""
-    proofs = candidate.get('finale_proofs') or []
-    if not any(p.get('team_work') for p in proofs):
-        return []
-    surname = re.escape((candidate.get('name') or '').split()[-1]) if (candidate.get('name') or '').split() else None
-    own = [p for p in proofs if p.get('team_work')]
-    personal = surname and any(re.search(surname + r"\s+(?:also\s+)?(?:argu|draft|prepar|present|develop|fram)\w*", _source_lines(_matter(package, p['matter_id'])), re.I) for p in own)
-    if personal:
-        return []  # the source makes the person the author: the B9 may too
-    return [m.group('act').strip() for m in AUTHORED.finditer(candidate.get('submission_bio') or '')]
+    """The source's sentences where the team or the firm did the work: one implementation, core.fact_check."""
+    from core.fact_check import team_acts
+    return team_acts(matter)
 
 
 def _profile(package, name):
@@ -291,7 +266,7 @@ def c2_input(package, development, bios):
                  'client': _public_name(package, _matter(package, m.get('matter_id'))),
                  'summary': _first_sentences(m.get('text'), 2, 60),
                  'result_or_stage': (m.get('completion_status') or '')[:200]}
-                for m in development.get('matters', [])]
+                for m in development.get('matters', []) if not _matter(package, m.get('matter_id')).get('public_use_restricted')]
     return {'firm': package.get('firm_name'), 'practice_area': package.get('practice_area'),
             'directory': package.get('directory'), 'original_c2': package.get('c2_source', ''),
             'current_band': package.get('current_band'), 'requested_target': package.get('requested_target'),
@@ -349,31 +324,52 @@ def finish_c2(text, package):
 
 
 def code_findings(package, strategy, development):
-    """Code postconditions, exact and free: confidential names and figures in every B9 and
-    in C2, and a C2 that asks for a ranking."""
-    from core.editorial_construction import privacy_faults, aspiration_faults
-    from core.public_privacy import public_privacy_findings
+    """Blocking code postconditions of the stage's B9 and C2: the stage's own checks (a bound
+    confidential profile client, a B9 that narrates its argument) and every check of
+    core.fact_check on these fields (privacy, actor, ranking, petition, identity). Keys: 'B9:<name>', 'C2'."""
+    from core.editorial_construction import privacy_faults
+    from core import fact_check
     found = {}
-    for candidate in development.get('candidates', []):
+    candidates = development.get('candidates', [])
+    for candidate in candidates:
         faults = privacy_faults(package, strategy, {**candidate, 'profile_coverage': []})
         narrated = NARRATED.findall(candidate.get('submission_bio', '')) if candidate.get('recommendation') == 'present' else []
         if narrated:
             faults.append('B9 narrates its own argument ("' + '", "'.join(narrated[:3]) + '"): show what the lawyer does instead.')
-        authored = authored_team_work(package, candidate) if candidate.get('recommendation') == 'present' else []
-        if authored:
-            faults.append('B9 makes ' + candidate['name'] + ' the author of work the source attributes to the team ("' + '", "'.join(authored[:2])
-                          + '"): keep the lawyer as the one who leads and state that the team did that work.')
         if faults:
             found[f'B9:{candidate["name"]}'] = faults
-    c2 = [f for f in public_privacy_findings(package, strategy, development) if f['path'] == 'c2']
-    c2 = ['PRIVACY: C2 prints figures of confidential mandate ' + f['matter_id'] + '; state the scale qualitatively and no size for a confidential amount.' for f in c2]
-    c2 += aspiration_faults(package, {'c2': development.get('c2', '')})
-    moves = MOVEMENT.findall(development.get('c2', '')) + petitions(package, development.get('c2', ''))
-    if moves:
-        c2.append('C2 asks for a movement in the ranking ("' + '", "'.join(moves[:3]) + '"): conclude on the standing the evidence shows, never a band to reach.')
-    if c2:
-        found['C2'] = c2
+    for f in fact_check.findings(package, strategy, development):
+        if f['path'] == 'c2':
+            key = 'C2'
+        elif f['path'].endswith('/submission_bio'):
+            key = 'B9:' + candidates[int(f['path'].split('/')[1])]['name']
+        else:
+            continue
+        if f['fault'] not in found.setdefault(key, []):
+            found[key].append(f['fault'])
     return found
+
+
+def retire_bindings(development):
+    """One contract per field (v1.0.131 root-cause inventory). The construction bound its own
+    B9/C2 text with literal quotes (c2_quote, the personal and profile public_quote), checked
+    in fifteen modules; once the stage rewrites B9 and C2 those quotes describe a text that no
+    longer exists, and their guards vetoed the new text (a reverted C2 polish, 20 release errors).
+    The quotes are retired here, once. A career mention (former employer, association) is bound
+    to the new B9 sentence that names it, so the renderer still keeps it out of anonymization."""
+    for link in development.get('institutional_execution') or []:
+        if 'c2_quote' in link:
+            link['c2_quote'] = ''
+    for candidate in development.get('candidates', []):
+        bio = str(candidate.get('submission_bio') or '')
+        sentences = [s.strip() for s in re.split(r'(?<=[.!?])\s+', bio) if s.strip()]
+        for item in candidate.get('submission_case_coverage') or []:
+            item['public_quote'] = ''
+        for item in candidate.get('profile_coverage') or []:
+            entity = str(item.get('entity_name') or '')
+            hits = [s for s in sentences if entity and entity in s] if item.get('relationship') in ('former_employer', 'professional_association') else []
+            item['public_quote'] = hits[0] if len(hits) == 1 and hits[0].count(entity) == 1 else ''
+    return development
 
 
 def _run(invoke, state, unit, schema, task, payload, traces=None):
@@ -428,27 +424,109 @@ def build(state, invoke):
     report['calls'].append('C2')
     # Only exact code postconditions buy a rewrite (v1.0.131 A/B: a model check failed
     # sound sections as "identifiable" and its rewrites erased legal substance; a
-    # 307-word C2 became 49 words). One rewrite per failed section.
+    # 307-word C2 became 49 words). Blocking since the root-cause inventory: a failed
+    # section is rewritten with the exact correction, at most MAX_REWRITES times.
     development['candidates'] = candidates
     report['code_findings'] = code_findings(package, strategy, development)
-    failed = {key: ' '.join(defects) for key, defects in report['code_findings'].items()}
-    for key, defect in failed.items():
+    development = enforce(state, invoke, development, report, traces, bio_payloads, c2_payload)
+    development['finale_version'] = VERSION
+    return retire_bindings(development), report
+
+
+def rewrite(state, invoke, development, faults, traces, bio_payloads=None, c2_payload=None):
+    """Rewrite the named sections ({'C2' | 'B9:<name>': [faults]}) with their exact corrections.
+    Used by the blocking check and by a final-judge repair of B9/C2 (v1.0.131): the section is
+    rewritten under the stage's contract, never by the construction-era repairer."""
+    package = state['package']
+    withheld = masks(package)
+    candidates = development.get('candidates', [])
+    task = B9_TASK.format(low=B9_WORDS[0], high=B9_WORDS[1])
+    done = []
+    for key, items in faults.items():
+        defect = ' '.join(items)
         if key == 'C2':
-            payload = {**c2_payload, 'previous_draft': development['c2'], 'correct_this': defect}
-            value, _ = _run(invoke, state, 'institutional', FinaleC2, C2_TASK, payload, traces)
+            base = c2_payload or mask(c2_input(package, development, {c['name']: c.get('submission_bio', '') for c in candidates}), withheld)
+            value, _ = _run(invoke, state, 'institutional', FinaleC2, C2_TASK, {**base, 'previous_draft': development.get('c2', ''), 'correct_this': defect}, traces)
             development['c2'] = finish_c2(value['c2'], package)
         else:
             name = key[3:]
             i = next((j for j, c in enumerate(candidates) if c['name'] == name), None)
-            if i is None or i not in presented:
+            if i is None or candidates[i].get('recommendation') != 'present':
                 continue  # a team profile keeps its finding as an observation
-            payload = {**bio_payloads[i], 'previous_draft': candidates[i]['submission_bio'], 'correct_this': defect}
-            value, _ = _run(invoke, state, 'bio', FinaleBio, task, payload, traces)
+            base = (bio_payloads or {}).get(i) or mask(bio_input(package, development, candidates[i]), withheld)
+            value, _ = _run(invoke, state, 'bio', FinaleBio, task, {**base, 'previous_draft': candidates[i].get('submission_bio', ''), 'correct_this': defect}, traces)
             candidates[i] = {**candidates[i], 'submission_bio': finish_bio(value['submission_bio'], package, name)}
-        report['rewrites'].append(key)
+        done.append(key)
     development['candidates'] = candidates
-    development['finale_version'] = VERSION
-    return development, report
+    return development, done
+
+
+def enforce(state, invoke, development, report, traces, bio_payloads=None, c2_payload=None):
+    """Blocking: rewrite every section that fails a code check, recheck, at most MAX_REWRITES rounds."""
+    package, strategy = state['package'], state.get('strategy') or {}
+    presented = {'B9:' + c['name'] for c in development.get('candidates', []) if c.get('recommendation') == 'present'} | {'C2'}
+    for _ in range(MAX_REWRITES):
+        failing = {k: v for k, v in code_findings(package, strategy, development).items() if k in presented}
+        if not failing:
+            break
+        development, done = rewrite(state, invoke, development, failing, traces, bio_payloads, c2_payload)
+        report['rewrites'].extend(done)
+    report['remaining_findings'] = code_findings(package, strategy, development)
+    return development
+
+
+def owns(defect):
+    """A final-judge defect on a B9 or on C2: the stage rewrites it under its own contract."""
+    return (isinstance(defect, dict) and defect.get('owner') != 'user' and defect.get('scope') != 'letter'
+            and bool(re.fullmatch(r'candidates/\d+/submission_bio|c2', str(defect.get('field_path') or ''))))
+
+
+def repair(state, development):
+    """Rewrite B9/C2 for the final judge's defects and any remaining code finding (v1.0.131).
+
+    The construction-era repairer rewrote the stage's sections with its own contract and
+    brought back what the stage forbids (paid repair test, 30 Nov). Idempotent: each defect
+    and each code finding is attempted once per development (finale_repairs), so a later
+    continuation never pays for the same rewrite again. Returns (development, rewritten, trace)."""
+    import hashlib
+    package, strategy = state['package'], state.get('strategy') or {}
+    development = copy.deepcopy(development)
+    candidates = development.get('candidates', [])
+    done = set(development.get('finale_repairs') or [])
+    tag = lambda key, text: hashlib.sha256((key + '|' + str(text)).encode()).hexdigest()[:16]
+    faults = {}
+    for defect in state.get('repair_feedback') or []:
+        if not owns(defect):
+            continue
+        path = defect['field_path']
+        key = 'C2' if path == 'c2' else 'B9:' + str((candidates[int(path.split('/')[1])] if int(path.split('/')[1]) < len(candidates) else {}).get('name'))
+        text = str(defect.get('message') or '') + (' Text to correct: "' + str(defect['artifact_quote']) + '".' if defect.get('artifact_quote') else '')
+        if tag(key, text) not in done:
+            faults.setdefault(key, []).append(text)
+            done.add(tag(key, text))
+    presented = {'B9:' + c['name'] for c in candidates if c.get('recommendation') == 'present'} | {'C2'}
+    # Any other validation error on these fields (auditor voice, a repeated sentence) is the stage's too.
+    from core.editorial_development import development_errors
+    for error in development_errors(package, strategy, development):
+        m = re.search(r'(?:candidates/(\d+)/submission_bio|\bc2)\s*$', str(error))
+        if m and not str(error).startswith(('Etapa final', 'Hecho del caso')):
+            key = 'C2' if m.group(1) is None else 'B9:' + str(candidates[int(m.group(1))].get('name'))
+            if tag(key, error) not in done:
+                faults.setdefault(key, []).append(str(error))
+                done.add(tag(key, error))
+    for key, items in code_findings(package, strategy, development).items():
+        for text in items:
+            if key in presented and tag(key, text) not in done:
+                faults.setdefault(key, []).append(text)
+                done.add(tag(key, text))
+    faults = {k: v for k, v in faults.items() if k in presented}
+    if not faults:
+        return development, False, list(state.get('trace', []))
+    traces, report = [], {'rewrites': []}
+    development, _ = rewrite(state, graph_invoke, development, faults, traces)
+    development = enforce(state, graph_invoke, development, report, traces)
+    development['finale_repairs'] = sorted(done)
+    return retire_bindings(development), True, list(state.get('trace', [])) + traces
 
 
 # ---------------------------------------------------------------- the graph

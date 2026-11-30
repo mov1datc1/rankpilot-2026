@@ -60,7 +60,7 @@ export function clientAliases(names: string[]): string[] {
  * Norte" and the publishable "Clínica Ejemplo De Norte C.A." are one client (real runs, 24 Nov). */
 const LEGAL_WORDS = new Set(['sa','de','cv','sab','sapi','s','rl','inc','llc','ltd','corp','gmbh','ag','plc','co','sc','spa','srl','bv','nv']);
 export function entityTokens(value: string): string[] {
-  let words = String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]+/g) || [];
+  let words: string[] = String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]+/g) || [];
   while (words.length > 1) {
     let cut = 0;
     for (let k = Math.min(6, words.length - 1); k > 0; k--) {
