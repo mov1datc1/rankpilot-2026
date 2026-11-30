@@ -257,8 +257,8 @@ _contested_hits = contested_terms
 # says which jurisdictions the matter involves, not that the work happened in each of them.
 def form_enumeration_faults(package, matters):
     """Narrative sentences that turn the form's jurisdiction list into a claim about the work
-    (v1.0.131 final run: "advancing enforcement across Venezuela, Portugal, Canada and the
-    United States" when the narrative places the attachment proceedings in Portugal only)."""
+    (v1.0.131 final run: "advancing enforcement across" all four listed jurisdictions when the
+    narrative places the attachment proceedings in one of them)."""
     register = {m.get('id'): m for m in (package or {}).get('matters', [])}
     faults = []
     for item in matters:
