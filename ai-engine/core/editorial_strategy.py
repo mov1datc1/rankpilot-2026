@@ -228,6 +228,9 @@ def apply_candidacy(plan, package):
             basis = (f'{c.get("name")} holds {current} in the official table read by the application'
                      if observed else f'The firm declares {c.get("name")} ranked in {current}')
             c['suggested_ranking'] = current
+            if isinstance(c.get('category_assessment'), dict) and (BAND.search(current) or re.search(r'senior\s+statesp|eminent', current, re.I)):
+                # The structured assessment says what the category now says (it is validated).
+                c['category_assessment'] = {**c['category_assessment'], 'decision': 'supported', 'criterion': 'established_individual'}
             c['category_rationale'] = (basis + '; the current position is the starting point: the proposal keeps it, and the '
                                        'evidence argues for it. ' + str(c.get('category_rationale') or '')).strip()
         elif ENTRY.search(label) or proposed:

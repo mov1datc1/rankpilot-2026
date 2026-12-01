@@ -1,3 +1,23 @@
+## 1.0.133: a paraphrase in an internal list never stops a case
+
+**What happened.** The first real run on 1.0.132 recovered the rankings as intended and then ended as failed. The development was rejected four times for the same fault: a passage of the internal category assessment (`category_assessment.career_stage_evidence`, printed in no document) was a paraphrase where a literal source passage is required. The same fault had appeared once in four earlier runs and a retry used to repair it.
+
+**Two causes.**
+- Since 1.0.131 the fault had no repairer. To keep the earlier repairer from rewriting the B9 the final stage owns, every target that pointed at a candidate was dropped, and the category assessment went with it.
+- The single delivery guarantee (deliver with observations instead of stopping) was counted once per job. The first pass spent it, so the repair round ordered by the final review had none left.
+
+**Changes.**
+- `personal_quality.settle_category_evidence`: the known answer in code. A passage of those two internal lists that is not literally the lawyer's own is removed before validation, with the validator's own test (`own_category_quote`), so a passage the validator accepts is never removed. A list emptied by that keeps the title of the lawyer's own profile. Nothing else of the assessment, the category or the B9 changes. `bind_development` applies it wherever the strategy is at hand: construction, reuse, repair and continuation. No model call.
+- `development-round.ts`: the delivery guarantee is counted inside the current development round (the entries after the last final-review step). Inside one round it is still asked only once.
+- `apply_candidacy`: when a category is set to the current position, the structured assessment says the same (supported, established).
+
+**Checked without cost.**
+- Replay on the saved state of the failed run: the three production errors are reproduced without the correction and none remains with it; one passage removed per affected lawyer; every B9 and category identical.
+- Replay on the other 23 saved states: no new error, nothing changes outside those two lists.
+- 12 new Python tests and 4 worker contract tests; Python 1,250 OK with the final stage on and off; worker contracts 673 OK; `tsc` clean.
+
+**Not covered.** Other faults of a candidate's assessment still have no model repairer after the final stage; with the guarantee per round they deliver with observations instead of failing. No full paid run with this version.
+
 ## 1.0.132: the current ranking is recovered before anything is written about it
 
 **Why.** The editorial criteria now governing the project put the current ranking at the start of every category recommendation, make its recovery the tool's own research, and forbid penalising a lawyer for a failed lookup. In saved runs, of six lawyers their firms declared ranked, one was resolved correctly. The table the application had downloaded listed one of them in Band 2 while the Audit proposed Band 4, then Band 1, then Band 4 again for that same lawyer on the same input.

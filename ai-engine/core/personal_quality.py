@@ -78,6 +78,57 @@ def own_directory_commentary(name, literal, package):
     return False
 
 
+OWN_SOURCE_FIELDS = ('bio', 'comments', 'standout_work', 'standoutWork', 'credentials', 'professional_roles', 'name', 'fullName', 'role')
+
+
+def own_category_quote(candidate, quote, package, person, register, required):
+    """A passage that is literally this lawyer's own: their profile, a mandate of theirs,
+    their register statements or the official commentary on their own directory profile."""
+    from core.editorial_development import bind_quote
+    literal = ' '.join(str(quote or '').split())
+    if not literal:
+        return False
+    own_sources = [register[mid] for mid in required if mid in register]
+    own_sources += [register[s['matter_id']] for s in candidate.get('supporting_matters', []) if s.get('matter_id') in register]
+    return bool(any(literal in ' '.join(str(person.get(k) or '').split()) for k in OWN_SOURCE_FIELDS)
+                or any(bind_quote(quote, matter) for matter in own_sources)
+                or own_register_quote(candidate.get('name'), quote, package)
+                or own_directory_commentary(candidate.get('name'), literal, package))
+
+
+def settle_category_evidence(package, strategy, proposal):
+    """The known answer in code (v1.0.133): a passage of the internal category assessment that
+    is not literally the lawyer's own is not evidence, and it is removed before validation.
+
+    These lists are never printed. A paraphrase in them ("X is a Senior Partner and one of
+    the two department heads") was rejected at every validation and, with no repairer for it
+    since v1.0.131, ended a real job as failed. The test is the validator's own, so a passage
+    it accepts is never removed. A nominated lawyer left with no career-stage passage keeps
+    the title of their own profile, which is literal; the rest of the assessment is untouched."""
+    if proposal.get('personal_quality_contract') != PERSONAL_QUALITY_CONTRACT:
+        return proposal
+    from core.role_evidence import identity
+    roster = {identity(p.get('name') or p.get('fullName')): p for p in package.get('lawyers', [])}
+    register = {m['id']: m for m in package.get('matters', [])}
+    for candidate in proposal.get('candidates', []):
+        assessment = candidate.get('category_assessment')
+        if not isinstance(assessment, dict):
+            continue
+        person = roster.get(identity(candidate.get('name')), {})
+        required = required_personal_matters(package, strategy, candidate)
+        removed = False
+        for field in ('career_stage_evidence', 'growth_evidence'):
+            quotes = assessment.get(field)
+            if isinstance(quotes, list):
+                kept = [q for q in quotes if isinstance(q, str) and own_category_quote(candidate, q, package, person, register, required)]
+                removed = removed or (field == 'career_stage_evidence' and len(kept) < len(quotes))
+                assessment[field] = kept
+        title = ' '.join(str(person.get('role') or '').split())
+        if removed and assessment.get('career_stage_evidence') == [] and title:
+            assessment['career_stage_evidence'] = [title]
+    return proposal
+
+
 def personal_quality_errors(package, strategy, proposal, final_stage=None):
     if final_stage is None:
         from core.finale import governs
@@ -109,16 +160,9 @@ def personal_quality_errors(package, strategy, proposal, final_stage=None):
             errors.append(prefix + 'Falta evaluación explícita del criterio y madurez de categoría.')
             continue
         person = roster.get(identity(candidate.get('name')), {})
-        source_fields = ('bio', 'comments', 'standout_work', 'standoutWork', 'credentials', 'professional_roles', 'name', 'fullName', 'role')
-        own_sources = [register[mid] for mid in required if mid in register]
-        own_sources += [register[s['matter_id']] for s in candidate.get('supporting_matters', []) if s.get('matter_id') in register]
         for field in ('career_stage_evidence', 'growth_evidence'):
             for quote_index, quote in enumerate(assessment[field]):
-                literal = ' '.join(quote.split())
-                if not literal or not (any(literal in ' '.join(str(person.get(k) or '').split()) for k in source_fields)
-                                       or any(bind_quote(quote, matter) for matter in own_sources)
-                                       or own_register_quote(candidate.get('name'), quote, package)
-                                       or own_directory_commentary(candidate.get('name'), literal, package)):
+                if not own_category_quote(candidate, quote, package, person, register, required):
                     errors.append(prefix + 'La categoría requiere evidencia propia literal, no otra persona ni una búsqueda sin coincidencia. '
                                   + f'Campo category_assessment/{field}/{quote_index}; cita rechazada: {quote!r}. '
                                   + 'Copia un fragmento exacto de la fuente propia, sin completar ni parafrasear su puntuación.')

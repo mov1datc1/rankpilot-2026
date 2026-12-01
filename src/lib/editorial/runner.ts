@@ -4,6 +4,7 @@ import { generatedContentHash } from './repair-progress';
 import { superviseArtifact } from './supervisor';
 import { FINAL_REVIEW_UNFINISHED } from './final-review-resume';
 import {fieldMethodCount} from './field-recovery';
+import {developmentRound} from './development-round';
 import { NextRequest } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import prisma from '@/lib/prisma';
@@ -172,11 +173,14 @@ export async function runJobStage(job:any) {
     const plan=recoveryPlan({...job,issue,ledger:[...(job.ledger || []),failure]},code,process.env.RENDER_GIT_COMMIT || 'local');
     if(plan) {status='queued';retryAt=plan.retryAt;}
     else if(stage==='development' && code==='DEVELOPMENT_REJECTED' && issue?.owner==='rankpilot'
-      && !(job.ledger || []).some((e:any)=>e.status==='delivery_observations_requested')) {
+      && !developmentRound(job.ledger).some((e:any)=>e.status==='delivery_observations_requested')) {
       // v1.0.111: the single delivery guarantee. When the bounded corrections are
       // spent, ask ONCE for delivery with observations instead of stopping; the
       // engine delivers any complete, privacy-safe draft. No new generation is
       // bought: the next step only assembles what is saved.
+      // v1.0.133: once per development round. The guarantee spent in the first pass
+      // left the repair round after the final review with none, and a job whose
+      // documents were already available ended as failed.
       status='queued';retryAt=new Date(Date.now()+1000);ledgerStatus='delivery_observations_requested';
     }
     else if(stage==='artifact' && FINAL_REVIEW_UNFINISHED.has(code)) {

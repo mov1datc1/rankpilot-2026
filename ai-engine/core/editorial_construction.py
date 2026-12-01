@@ -1248,7 +1248,7 @@ def advance(state, invoke):
     # vocabulary, auditor voice, confirmed headship, duplicated value lines.
     from core.prose_rules import polish_proposal
     work,prose_report=polish_proposal(package,work)
-    proposal=bind_development(package,full.model_validate(work).model_dump())
+    proposal=bind_development(package,full.model_validate(work).model_dump(),strategy)
     proposal['version']=DEVELOPMENT_VERSION
     proposal['construction_contract']=VERSION
     errors=development_errors(package,strategy,proposal)
