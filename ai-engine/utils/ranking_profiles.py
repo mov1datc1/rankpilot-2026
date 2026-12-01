@@ -61,18 +61,18 @@ def sections(items):
 
 def parse_profile(document,url,subject,practice,country,edition):
     from utils.ranking_verifier import normalize
-    from utils.benchmark_scraper import _normalize_practice_area
+    from utils.benchmark_scraper import _normalize_practice_area, table_practice
     data=list(bodies(document))
     individual=subject.get('kind')=='individual'
     candidates=[b for b in data if isinstance(b,dict) and ('fullName' in b and 'rankings' in b if individual else 'departmentProfileUrl' in b)]
     def scope(item):
-        return normalize(_normalize_practice_area(item.get('practiceAreaName','')))==normalize(_normalize_practice_area(practice)) and normalize(item.get('locationName'))==normalize(country)
+        return normalize(_normalize_practice_area(item.get('practiceAreaName','')))==normalize(_normalize_practice_area(table_practice('chambers',practice))) and normalize(item.get('locationName'))==normalize(country)
     matches=[]
     for item in candidates:
         name=item.get('fullName') if individual else item.get('organisationParentName')
         exact=normalize(name)==normalize(subject['name'])
         supplied=set(normalize(subject['name']).split());observed=set(normalize(name).split())
-        linked_variant=individual and subject.get('identity_basis')=='source_supplied_official_profile' and min(len(supplied),len(observed))>=2 and (supplied<=observed or observed<=supplied)
+        linked_variant=individual and subject.get('identity_basis') in ('source_supplied_official_profile','official_table_same_firm') and min(len(supplied),len(observed))>=2 and (supplied<=observed or observed<=supplied)
         if not exact and not linked_variant:continue
         if individual and normalize(item.get('organisationName'))!=normalize(subject.get('firm')):continue
         rankings=[r for r in item.get('rankings',[]) if scope(r)] if individual else ([item] if scope(item) else [])

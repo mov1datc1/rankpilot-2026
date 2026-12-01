@@ -169,11 +169,34 @@ def declared_position(package, name):
     return None
 
 
+def observed_position(package, name):
+    """The category the application read for this lawyer in the official table, or None."""
+    key = identity(name)
+    for row in ((package or {}).get('ranking_verification') or {}).get('individuals') or []:
+        if (isinstance(row, dict) and identity(row.get('lawyer_name')) == key
+                and str(row.get('status') or '').startswith('verified') and str(row.get('observed_band') or '').strip()):
+            return ' '.join(str(row['observed_band']).split())
+    return None
+
+
+def _pending(c, criterion, action, rationale):
+    c['suggested_ranking'] = 'Category pending'
+    c['category_missing_criterion'] = criterion
+    c['recommended_action'] = action
+    c['category_rationale'] = rationale
+    if c.get('category_assessment'):
+        c['category_assessment'] = {**c['category_assessment'], 'decision': 'pending', 'criterion': 'pending'}
+
+
 def apply_candidacy(plan, package):
     """Known answers about each lawyer's candidacy, applied before any prose.
 
-    The state and the recommendation say the same thing; a lawyer the firm declares
-    ranked keeps or improves that position instead of an entry band."""
+    The state and the recommendation say the same thing. The current position is the starting
+    point of the category (v1.0.132): the one the application read in the official table, or
+    else the one the firm declares. A proposal is never an entry band nor a band below it. A
+    lawyer declared ranked whose current category could not be recovered gets no concrete band:
+    in saved runs the same lawyer, in Band 2 in the table, was proposed Band 4, Band 1 and
+    Band 4, because the starting point arrived empty."""
     for c in plan.get('candidates', []):
         label = ' '.join(str(c.get('suggested_ranking') or '').split())
         if PENDING.search(label) and label.casefold() != 'category pending':
@@ -189,28 +212,35 @@ def apply_candidacy(plan, package):
         else:
             c['candidacy_state'] = FROM_RECOMMENDATION.get(c.get('recommendation'), 'development_potential')
         declared = declared_position(package, c.get('name'))
-        if not declared or declared[0] != 'ranked':
+        observed = observed_position(package, c.get('name'))
+        if not observed and (not declared or declared[0] != 'ranked'):
             continue
+        current = observed or declared[1]
         label = str(c.get('suggested_ranking') or '')
         proposed = BAND.search(label)
-        held = BAND.search(declared[1] or '')
+        held = BAND.search(current or '')
         lower = bool(proposed and held and int(proposed.group(1)) > int(held.group(1)))
-        if not (ENTRY.search(label) or lower):
-            continue
-        if declared[1]:
-            c['suggested_ranking'] = declared[1]
-            c['category_rationale'] = (f'The firm declares {c.get("name")} ranked in {declared[1]}; the proposal keeps that '
-                                       'position, and the evidence argues for it. ' + str(c.get('category_rationale') or '')).strip()
-        else:
-            c['suggested_ranking'] = 'Category pending'
-            c['category_missing_criterion'] = ('La firma declara que ya está rankeado, sin indicar su categoría actual: '
-                                               'confirmar la banda vigente para decidir si se propone mantenerla o mejorarla.')
-            c['recommended_action'] = ('Confirmar con la firma la banda actual de ' + str(c.get('name')) +
-                                       ' y, con ella, fijar el objetivo de mantenerla o mejorarla; nunca una banda de entrada.')
-            c['category_rationale'] = ('Category pending. The firm declares this lawyer already ranked without stating the '
-                                       'current category; an entry band would ignore that declaration.')
-            if c.get('category_assessment'):
-                c['category_assessment'] = {**c['category_assessment'], 'decision': 'pending', 'criterion': 'pending'}
+        if current:
+            # "Ranked" with no category, once the table gave one, is written as that category.
+            generic = bool(observed and re.match(r'\s*ranked\b', label, re.I) and not proposed)
+            if not (ENTRY.search(label) or lower or generic):
+                continue
+            basis = (f'{c.get("name")} holds {current} in the official table read by the application'
+                     if observed else f'The firm declares {c.get("name")} ranked in {current}')
+            c['suggested_ranking'] = current
+            c['category_rationale'] = (basis + '; the current position is the starting point: the proposal keeps it, and the '
+                                       'evidence argues for it. ' + str(c.get('category_rationale') or '')).strip()
+        elif ENTRY.search(label) or proposed:
+            # Declared ranked, current category not recovered: recovering it is the tool's
+            # research, not a question for the firm, and no concrete band is proposed meanwhile.
+            _pending(c,
+                     'La firma declara que ya está rankeado y la categoría vigente no se pudo recuperar de la tabla oficial: '
+                     'sin ese punto de partida no se propone una banda concreta.',
+                     'Recuperar la categoría vigente de ' + str(c.get('name')) + ' en el directorio (investigación de Rankings Decoded, '
+                     'no una consulta a la firma) y, con ella, fijar el objetivo de mantenerla o mejorarla; nunca una banda de '
+                     'entrada ni una inferior a la vigente.',
+                     'Category pending. The firm declares this lawyer already ranked and the current category was not '
+                     'recovered; a concrete band without that starting point would be arbitrary.')
     return plan
 
 

@@ -81,13 +81,29 @@ def _normalize_practice_area(practice_area: str) -> str:
     return practice_area
 
 
+def table_practice(directory: str, practice_area: str) -> str:
+    """The directory's own table name for a practice label of the application.
+
+    v1.0.132: the application says "Regulatory / Public Law" and Chambers names that table
+    "Public Law"; with no translation the table was never requested and every ranking of the
+    case came back "unavailable" (14 of the 26 practice labels had no table name). The
+    names are per directory; a label not listed is normalised by the shared aliases."""
+    section = 'chambers' if 'chambers' in str(directory or '').lower() else 'legal500' if ('500' in str(directory or '') or 'legal' in str(directory or '').lower()) else ''
+    names = (_load_url_map().get('practice_tables') or {}).get(section) or {}
+    wanted = ' '.join(str(practice_area or '').split()).casefold()
+    for label, table in names.items():
+        if label.casefold() == wanted:
+            return table
+    return _normalize_practice_area(practice_area)
+
+
 def _get_url_config(directory: str, practice_area: str, jurisdiction: str) -> Optional[dict]:
     """Look up URL configuration for a (directory, practice, jurisdiction) combination."""
     url_map = _load_url_map()
-    
+
     # Normalize
     dir_lower = directory.lower().strip()
-    practice_normalized = _normalize_practice_area(practice_area)
+    practice_normalized = table_practice(directory, practice_area)
     key = f"{practice_normalized}|{jurisdiction}"
     
     # Look up in the correct directory section
@@ -506,8 +522,8 @@ def scrape_rankings(directory: str, practice_area: str, jurisdiction: str,
     Returns:
         Dict with benchmark data, or None if scraping fails.
     """
-    # 0. Normalize practice area via alias map (before cache key generation)
-    practice_area = _normalize_practice_area(practice_area)
+    # 0. The directory's table name for this practice (before cache key generation)
+    practice_area = table_practice(directory, practice_area)
     
     # 1. Check cache
     if not force_refresh:
