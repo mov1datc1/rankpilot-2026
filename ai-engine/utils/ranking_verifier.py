@@ -1,4 +1,5 @@
-"""Evidence-based firm ranking verification. No fuzzy identity or inferred absence."""
+"""Evidence-based ranking verification. No inferred absence; a person is matched only
+inside their own firm, and never when two listed people could be the one supplied."""
 import re
 import json
 import hashlib
@@ -6,13 +7,32 @@ import copy
 import unicodedata
 from datetime import datetime, timezone, timedelta
 from urllib.parse import urlparse
-from utils.benchmark_scraper import scrape_rankings, _normalize_practice_area
+from utils.benchmark_scraper import scrape_rankings, _normalize_practice_area, table_practice, _get_url_config
+
+MATCHING = 'ranking-match-v2'
 
 
 def normalize(value):
     text = unicodedata.normalize('NFKD', str(value or '')).casefold()
     text = ''.join(c for c in text if not unicodedata.combining(c)).replace('&', ' and ')
     return ' '.join(re.sub(r'[^a-z0-9]+', ' ', text).split())
+
+
+GENERIC_RANKED = re.compile(r'(?:ranked|rankead[oa]|yes|y|s[ií])', re.I)
+
+
+def same_person(supplied, listed):
+    """One person written with a surname or a middle name more or less.
+
+    v1.0.132: the firm writes "Ana Ruiz" and the directory lists "Ana Ruiz Soto" (or the
+    reverse); exact equality answered "not found" for lawyers the table did list. Same
+    first name, at least two words on each side, and every word of the shorter form in
+    the longer one. Initials are ignored. The caller restricts it to the same firm."""
+    a = [w for w in normalize(supplied).split() if len(w) > 1]
+    b = [w for w in normalize(listed).split() if len(w) > 1]
+    if len(a) < 2 or len(b) < 2 or a[0] != b[0]:
+        return False
+    return set(a) <= set(b) or set(b) <= set(a)
 
 
 def compare_claim(firm, directory, practice, jurisdiction, claimed_band, edition, benchmark):
@@ -36,7 +56,7 @@ def compare_claim(firm, directory, practice, jurisdiction, claimed_band, edition
             return result
     except (KeyError, ValueError, TypeError):
         return result
-    if normalize(_normalize_practice_area(benchmark.get('observed_practice') or '')) != normalize(_normalize_practice_area(practice)) or normalize(benchmark.get('observed_jurisdiction')) != normalize(jurisdiction):
+    if normalize(_normalize_practice_area(benchmark.get('observed_practice') or '')) != normalize(_normalize_practice_area(table_practice(directory, practice))) or normalize(benchmark.get('observed_jurisdiction')) != normalize(jurisdiction):
         result.update(status='scope_mismatch',message='La página no acredita la práctica y el país solicitados.')
         return result
     matches = [f for f in benchmark.get('firms',[]) if normalize(f.get('name')) == normalize(firm) and normalize(firm)]
@@ -72,6 +92,10 @@ def compare_claim(firm, directory, practice, jurisdiction, claimed_band, edition
         )
     elif not claimed_band:
         result.update(status='verified_observation',message=f"Posición oficial observada ({match.get('band')}) para esta firma, práctica, país y edición; no había una banda declarada para comparar.")
+    elif GENERIC_RANKED.fullmatch(str(claimed_band).strip()):
+        # v1.0.132: "Ranked" declared and a category observed is a confirmation. Comparing the
+        # two texts reported a discrepancy for every lawyer the table did confirm.
+        result.update(status='verified_match',message=f"La posición declarada (rankeado) queda confirmada por la tabla oficial en {dir_label}: {match.get('band')} para {practice} ({jurisdiction}).")
     elif normalize(claimed_band) == normalize(match.get('band')):
         result.update(status='verified_match',message=f"La posición declarada ({claimed_band}) coincide con la tabla oficial en {dir_label} para {practice} ({jurisdiction}).")
     else:
@@ -85,19 +109,26 @@ def compare_individual_claim(lawyer, firm, directory, practice, jurisdiction, ed
     """Individual identity + employer + scope. A department band is never reused."""
     name = lawyer.get('name') or lawyer.get('fullName') or ''
     claimed = lawyer.get('current_ranking') or lawyer.get('currentRanking')
-    candidates = [item for item in (benchmark or {}).get('individuals', [])
-                  if normalize(item.get('name')) == normalize(name) and normalize(name)
-                  and normalize(item.get('firm')) == normalize(firm) and normalize(firm)]
+    colleagues = [item for item in (benchmark or {}).get('individuals', [])
+                  if normalize(item.get('firm')) == normalize(firm) and normalize(firm) and normalize(name)]
+    exact = [item for item in colleagues if normalize(item.get('name')) == normalize(name)]
+    # The exact name wins; otherwise the same person with a surname more or less. Two
+    # listed colleagues that fit the supplied name stay "ambiguous": nobody is chosen.
+    candidates = exact or [item for item in colleagues if same_person(name, item.get('name'))]
     individual_benchmark = None
     if benchmark:
         editions = {str(item['edition']) for item in candidates if item.get('edition')}
         individual_benchmark = {**benchmark,
             'edition': next(iter(editions)) if len(editions) == 1 else None,
-            'firms': [{**item, 'organisation_id': None} for item in candidates]}
+            'firms': [{**item, 'name': name, 'listed_name': item.get('name'), 'organisation_id': None} for item in candidates]}
     result = compare_claim(name, directory, practice, jurisdiction, claimed, edition, individual_benchmark)
     result['lawyer_name'] = name
     result['firm_name'] = firm
     result['subject_type'] = 'individual'
+    if len(candidates) == 1 and result.get('observed_band'):
+        result['observed_name'] = candidates[0].get('name')
+        if not exact:
+            result['identity_basis'] = 'official_table_same_firm'
     dir_label = 'Chambers' if 'chambers' in directory.lower() else 'The Legal 500' if '500' in directory.lower() else directory
     if result['status'] == 'verified_unranked':
         result['message'] = f"El abogado se declaró como sin ranking (Unranked) y la consulta oficial en {dir_label} confirma que no figura en las bandas individuales de esta tabla."
@@ -111,6 +142,8 @@ def compare_individual_claim(lawyer, firm, directory, practice, jurisdiction, ed
 def research_scope(package):
     fields={k:package.get(k) for k in ('firm_name','directory','practice_area','ranking_jurisdiction','jurisdiction','current_band','ranking_edition')}
     fields['lawyers']=[{k:l.get(k) for k in ('name','fullName','current_ranking','currentRanking','url')} for l in package.get('lawyers',[])]
+    # A snapshot read with the earlier matching is never reused as today's research.
+    fields['matching']=MATCHING
     return hashlib.sha256(json.dumps(fields,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
 
 
@@ -131,6 +164,10 @@ def verify_ranking_claim(package, previous=None):
     except Exception:
         benchmark = None
     result = compare_claim(*args, benchmark)
+    if not benchmark:
+        # Two different limitations of the tool, never a finding about the firm: the
+        # catalogue has no table for this practice and country, or the source did not answer.
+        result['unavailable_reason'] = 'source_unreachable' if _get_url_config(args[1],args[2],args[3]) else 'no_catalogued_table'
     # Reuse the same downloaded table for every candidate; no extra model/search
     # request per person and no speculative worldwide ranking inference.
     # A newcomer need not have its own ranking to research the scoped market.
@@ -153,7 +190,8 @@ def verify_ranking_claim(package, previous=None):
         subjects.extend({**f,'kind':'competitor'} for f in peers[:3] if f.get('profile_path'))
     for person in result['individuals']:
         if person['status'].startswith('verified') and person.get('evidence',{}).get('profile_path'):
-            subjects.append({'name':person['lawyer_name'],'firm':args[0],'kind':'individual','profile_path':person['evidence']['profile_path']})
+            subjects.append({'name':person['lawyer_name'],'firm':args[0],'kind':'individual','profile_path':person['evidence']['profile_path'],
+                             **({'identity_basis':person['identity_basis']} if person.get('identity_basis') else {})})
     for lawyer in package.get('lawyers',[]):
         url=lawyer.get('url','')
         if url and not any(s.get('kind')=='individual' and normalize(s.get('name'))==normalize(lawyer.get('name') or lawyer.get('fullName')) for s in subjects):

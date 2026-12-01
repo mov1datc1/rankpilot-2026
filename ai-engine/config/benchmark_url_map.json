@@ -1260,6 +1260,26 @@
     "Labor": "Labour & Employment",
     "Labour and Employment": "Labour & Employment"
   },
+  "practice_tables": {
+    "_description": "The directory's own table name for each practice label of the application (src/lib/constants.ts). Per directory: the same label has different table names in each. A label absent here and in alias_map is looked up as written.",
+    "chambers": {
+      "Competition / Antitrust": "Competition/Antitrust",
+      "Corporate / M&A": "Corporate/M&A",
+      "International Trade": "International Trade/WTO",
+      "Life Sciences / Healthcare": "Life Sciences",
+      "Projects & Infrastructure": "Projects",
+      "Regulatory / Public Law": "Public Law",
+      "Restructuring & Insolvency": "Bankruptcy/Restructuring",
+      "Shipping & Maritime": "Shipping",
+      "Technology, Media & Telecommunications": "TMT (Telecoms, Media, Technology)",
+      "White Collar Crime": "Dispute Resolution: White-Collar Crime"
+    },
+    "legal500": {
+      "Competition / Antitrust": "Competition/Antitrust",
+      "Corporate / M&A": "Corporate/M&A",
+      "Technology, Media & Telecommunications": "TMT"
+    }
+  },
   "_catalogue_provenance": {
     "source": "https://chambers.com/legal-rankings/labour-employment-mexico-9:1596:144:1",
     "retrieved": "2026-10-03",

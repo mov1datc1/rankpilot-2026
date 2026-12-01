@@ -1,3 +1,27 @@
+## 1.0.132: the current ranking is recovered before anything is written about it
+
+**Why.** The editorial criteria now governing the project put the current ranking at the start of every category recommendation, make its recovery the tool's own research, and forbid penalising a lawyer for a failed lookup. In saved runs, of six lawyers their firms declared ranked, one was resolved correctly. The table the application had downloaded listed one of them in Band 2 while the Audit proposed Band 4, then Band 1, then Band 4 again for that same lawyer on the same input.
+
+**Three faults, all before any writing.**
+- The application's practice label had no table name. "Regulatory / Public Law" is "Public Law" in Chambers; with no translation the table was never requested and every ranking of the case came back "unavailable". 14 of the 26 practice labels of the application had no table name ("Corporate / M&A" against "Corporate/M&A").
+- A lawyer was matched only when the full name was identical. A second surname on either side ("Ana Ruiz" in the firm's document, "Ana Ruiz Soto" in the table) answered "not found".
+- "Ranked" against an observed category was compared as two texts and reported as a discrepancy for every lawyer the table did confirm.
+
+**Changes.**
+- `config/benchmark_url_map.json` gains `practice_tables`, per directory (the same label has different table names in Chambers and in The Legal 500). `benchmark_scraper.table_practice` is the one translation; the address lookup, the scope check of the table and the scope check of a profile use it. Ten labels gain their Chambers table; four have no Chambers Latin America table of their own (Construction, FinTech, Investment Funds, Private Equity).
+- `ranking_verifier.same_person`: inside the same firm, the same first name and every word of the shorter form in the longer one, initials ignored. The exact name wins; two listed colleagues that fit the supplied name stay "ambiguous" and nobody is chosen. The result keeps the supplied name, records the name as listed (`observed_name`) and the basis (`identity_basis: official_table_same_firm`). Never across firms.
+- "Ranked" (or yes) declared and a category observed is `verified_match`.
+- An unavailable research says which limitation of the tool it is (`unavailable_reason`: `no_catalogued_table` or `source_unreachable`). The status is unchanged.
+- `editorial_strategy.apply_candidacy`: the position read in the official table is the starting point and prevails over a generic declaration; a proposal is never an entry band nor a band below the current one; a generic "Ranked" becomes the category read. A lawyer declared ranked whose category could not be recovered gets "Category pending" instead of a concrete band, and the action is the tool's research, not a question for the firm.
+- A research snapshot read with the earlier matching is not reused.
+
+**Checked without cost.**
+- Three public Chambers tables read with the application's own scraper: the five lawyers of the test firm listed in them are recovered and none of the other twelve is matched.
+- Replay on six saved cases: the lawyer listed in Band 2 goes from "Band 4 candidate" to Band 2; the Public Law case goes from "unavailable" to a valid table with eight competitors and its listed lawyer in Band 2; the Mexican cases do not change.
+- 27 new tests; Python 1,238 OK with the final stage on and off.
+
+**Not covered.** A lawyer declared ranked who is not in the table of this practice (possibly ranked in another one) is not searched by profile yet. The catalogue is fixed: 240 Chambers tables (Latin America) and 13 of The Legal 500. The ten practice equivalences are editorial and await confirmation. No full paid run was made with this version.
+
 ## 1.0.131: cleanup of code that no longer runs, and a final stage that writes B9 and C2 from the finished case, on by default
 
 **Diagnosis across 17 saved runs (five practices, several firms).**
