@@ -87,7 +87,7 @@ def resume_repair(state):
     failed=repair_failures(state,fixed,targets,application_errors)
     owned=lambda path:any(path==parent or path.startswith(parent+'/') for parent in targets)
     failed=list(dict.fromkeys(failed+[p for p in submission_voice_paths(fixed) if owned(p)]))
-    fixed=bind_development(state['package'],fixed)
+    fixed=bind_development(state['package'],fixed,state.get('strategy'))
     errors=development_errors(state['package'],state['strategy'],fixed)
     if retry_error:errors.append(retry_error)
     errors.extend('La reparación no completó la corrección requerida: '+p for p in failed)

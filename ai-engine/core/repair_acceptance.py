@@ -18,7 +18,7 @@ def accept_repair_deltas(proposal, targets, repair, apply_one, package=None, str
             if package is not None and match:
                 from core.editorial_development import bind_development
                 from core.biography_obligations import new_biography_faults
-                proposed = bind_development(package, proposed)
+                proposed = bind_development(package, proposed, strategy)
                 faults = new_biography_faults(package, strategy or {}, fixed, proposed, int(match[1]))
                 if faults:
                     raise ValueError('Candidate correction rejected; prior candidate retained. New located defects: '

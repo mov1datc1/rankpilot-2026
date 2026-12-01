@@ -257,8 +257,11 @@ def drop_value_restatement(text):
     return re.sub(r'[ \t]{2,}',' ',cleaned).strip() if cleaned!=text else text
 
 
-def bind_development(package, proposal):
+def bind_development(package, proposal, strategy=None):
     proposal=copy.deepcopy(proposal)
+    if strategy is not None:
+        from core.personal_quality import settle_category_evidence
+        proposal=settle_category_evidence(package,strategy,proposal)
     # Canonicalize generated presentation before binding and validation, never
     # after returning development_validated. Source evidence stays verbatim.
     from core.editorial_repetition import drop_restated_with_bindings
@@ -527,7 +530,7 @@ def develop_proposal(state):
     if state.get('development_revalidation_only'):
         if not previous or not state.get('development_reusable'):
             return {'errors':['La propuesta guardada ya no corresponde a sus fuentes.'],'development_validated':False,'development_repair_unlocatable':True}
-        bound=bind_development(state['package'],previous)
+        bound=bind_development(state['package'],previous,state.get('strategy'))
         errors=development_errors(state['package'],state['strategy'],bound)
         if any(isinstance(d,dict) and (d.get('severity')=='critical' or d.get('artifact_quote')) for d in state.get('repair_feedback',[])):
             errors.append('La entrega conserva una revisión semántica pendiente.')
@@ -535,7 +538,7 @@ def develop_proposal(state):
             'development_repair_unlocatable':bool(errors),'trace':list(state.get('trace',[])),
             'development_recheck_report':{'provider_calls':0,'source_and_strategy_reused':True}}
     if previous and state.get('development_reusable'):
-        bound=bind_development(state['package'],previous)
+        bound=bind_development(state['package'],previous,state.get('strategy'))
         finale_rewrote=False
         if bound.get('finale_version'):
             # v1.0.131: B9 and C2 written by the final stage are repaired by it, for the final
