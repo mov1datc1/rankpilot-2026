@@ -1,0 +1,273 @@
+{
+  "source": "chambers",
+  "practice_area": "Public Law",
+  "jurisdiction": "Venezuela",
+  "guide": "Latin America",
+  "structure": {
+    "has_firm_bands": true,
+    "has_individual_bands": true,
+    "firm_bands": [
+      "Band 1",
+      "Band 2",
+      "Band 3"
+    ],
+    "individual_categories": [
+      "Band 1",
+      "Band 2",
+      "Band 3",
+      "Associates to watch"
+    ]
+  },
+  "firms": [
+    {
+      "name": "D'Empaire",
+      "band": "Band 1",
+      "rank_type": "1",
+      "edition": 2027,
+      "organisation_id": 2665,
+      "profile_path": "/department/dempaire-public-law-latin-america-9:572:229:1:2665"
+    },
+    {
+      "name": "Tinoco, Travieso, Planchart & Núñez",
+      "band": "Band 1",
+      "rank_type": "1",
+      "edition": 2027,
+      "organisation_id": 2247,
+      "profile_path": "/department/tinoco-travieso-planchart-nunez-public-law-latin-america-9:572:229:1:2247"
+    },
+    {
+      "name": "LEĜA",
+      "band": "Band 2",
+      "rank_type": "2",
+      "edition": 2027,
+      "organisation_id": 2256,
+      "profile_path": "/department/leĝa-public-law-latin-america-9:572:229:1:2256"
+    },
+    {
+      "name": "Baker McKenzie",
+      "band": "Band 3",
+      "rank_type": "3",
+      "edition": 2027,
+      "organisation_id": 9043,
+      "profile_path": "/department/baker-mckenzie-sc-public-law-latin-america-9:572:229:1:2692"
+    },
+    {
+      "name": "HEXA LEGAL",
+      "band": "Band 3",
+      "rank_type": "3",
+      "edition": 2027,
+      "organisation_id": 141045,
+      "profile_path": "/department/hexa-legal-public-law-latin-america-9:572:229:1:141045"
+    },
+    {
+      "name": "Torres Plaz & Araujo",
+      "band": "Band 3",
+      "rank_type": "3",
+      "edition": 2027,
+      "organisation_id": 3335,
+      "profile_path": "/department/torres-plaz-araujo-public-law-latin-america-9:572:229:1:3335"
+    },
+    {
+      "name": "Ayala, Dillon, Fernández Chavero",
+      "band": "Band 3",
+      "rank_type": "3",
+      "edition": 2027,
+      "organisation_id": 152994,
+      "profile_path": "/department/ayala-dillon-fernandez-chavero-public-law-latin-america-9:572:229:1:152994"
+    },
+    {
+      "name": "Dentons",
+      "band": "Band 3",
+      "rank_type": "3",
+      "edition": 2027,
+      "organisation_id": 7821,
+      "profile_path": "/department/dentons-public-law-latin-america-9:572:229:1:7821"
+    }
+  ],
+  "individuals": [
+    {
+      "name": "José Valentín González",
+      "firm": "D'Empaire",
+      "band": "Band 1",
+      "rank_type": "1",
+      "years_ranked": 19,
+      "edition": 2027,
+      "profile_path": "/lawyer/jose-valentin-gonzalez-latin-america-9:371263"
+    },
+    {
+      "name": "Margarita Melanie Escudero León",
+      "firm": "Tinoco, Travieso, Planchart & Núñez",
+      "band": "Band 1",
+      "rank_type": "1",
+      "years_ranked": 19,
+      "edition": 2027,
+      "profile_path": "/lawyer/margarita-melanie-escudero-leon-latin-america-9:53416"
+    },
+    {
+      "name": "María Verónica Espina Molina",
+      "firm": "Tinoco, Travieso, Planchart & Núñez",
+      "band": "Band 1",
+      "rank_type": "1",
+      "years_ranked": 19,
+      "edition": 2027,
+      "profile_path": "/lawyer/maria-veronica-espina-molina-latin-america-9:375203"
+    },
+    {
+      "name": "Antonio Canova González",
+      "firm": "ARAQUEREYNA",
+      "band": "Band 2",
+      "rank_type": "2",
+      "years_ranked": 19,
+      "edition": 2027,
+      "profile_path": "/lawyer/antonio-canova-gonzalez-latin-america-9:373842"
+    },
+    {
+      "name": "José Humberto Frías",
+      "firm": "D'Empaire",
+      "band": "Band 2",
+      "rank_type": "2",
+      "years_ranked": 19,
+      "edition": 2027,
+      "profile_path": "/lawyer/jose-humberto-frias-latin-america-9:371255"
+    },
+    {
+      "name": "Juan Domingo Alfonzo Paradisi",
+      "firm": "Torres Plaz & Araujo",
+      "band": "Band 2",
+      "rank_type": "2",
+      "years_ranked": 19,
+      "edition": 2027,
+      "profile_path": "/lawyer/juan-domingo-alfonzo-paradisi-latin-america-9:375740"
+    },
+    {
+      "name": "Miguel Mónaco",
+      "firm": "HEXA LEGAL",
+      "band": "Band 2",
+      "rank_type": "2",
+      "years_ranked": 19,
+      "edition": 2027,
+      "profile_path": "/lawyer/miguel-monaco-latin-america-9:338717"
+    },
+    {
+      "name": "Nelly Herrera Bond",
+      "firm": "Tinoco, Travieso, Planchart & Núñez",
+      "band": "Band 2",
+      "rank_type": "2",
+      "years_ranked": 5,
+      "edition": 2027,
+      "profile_path": "/lawyer/nelly-herrera-bond-latin-america-9:375204"
+    },
+    {
+      "name": "Rafael Badell Madrid",
+      "firm": "Badell & Grau",
+      "band": "Band 2",
+      "rank_type": "2",
+      "years_ranked": 19,
+      "edition": 2027,
+      "profile_path": "/lawyer/rafael-badell-madrid-latin-america-9:375213"
+    },
+    {
+      "name": "Carlos Ayala",
+      "firm": "Ayala, Dillon, Fernández Chavero",
+      "band": "Band 2",
+      "rank_type": "2",
+      "years_ranked": 0,
+      "edition": 2027,
+      "profile_path": "/lawyer/carlos-ayala-latin-america-9:371306"
+    },
+    {
+      "name": "Luis Ernesto Andueza",
+      "firm": "Dentons",
+      "band": "Band 2",
+      "rank_type": "2",
+      "years_ranked": 0,
+      "edition": 2027,
+      "profile_path": "/lawyer/luis-ernesto-andueza-latin-america-9:375978"
+    },
+    {
+      "name": "Martha Cohen",
+      "firm": "ArnStein Legal",
+      "band": "Band 2",
+      "rank_type": "2",
+      "years_ranked": 0,
+      "edition": 2027,
+      "profile_path": "/lawyer/martha-cohen-latin-america-9:1363358"
+    },
+    {
+      "name": "Carlos García Soto",
+      "firm": "LEĜA",
+      "band": "Band 3",
+      "rank_type": "3",
+      "years_ranked": 4,
+      "edition": 2027,
+      "profile_path": "/lawyer/carlos-garcia-soto-latin-america-9:26217522"
+    },
+    {
+      "name": "Faustino Flamarique",
+      "firm": "LEĜA",
+      "band": "Band 3",
+      "rank_type": "3",
+      "years_ranked": 19,
+      "edition": 2027,
+      "profile_path": "/lawyer/faustino-flamarique-latin-america-9:374253"
+    },
+    {
+      "name": "José Gregorio Torrealba",
+      "firm": "JGTorrealba",
+      "band": "Band 3",
+      "rank_type": "3",
+      "years_ranked": 17,
+      "edition": 2027,
+      "profile_path": "/lawyer/jose-gregorio-torrealba-latin-america-9:493641"
+    },
+    {
+      "name": "Juan M Raffalli",
+      "firm": "Raffalli de Lemos Halvorssen Ortega y Oliveira",
+      "band": "Band 3",
+      "rank_type": "3",
+      "years_ranked": 16,
+      "edition": 2027,
+      "profile_path": "/lawyer/juan-m-raffalli-latin-america-9:278425"
+    },
+    {
+      "name": "José Antonio Muci Borjas",
+      "firm": "Escritorio Muci Abraham & Asociados",
+      "band": "Band 3",
+      "rank_type": "3",
+      "years_ranked": 0,
+      "edition": 2027,
+      "profile_path": "/lawyer/jose-antonio-muci-borjas-latin-america-9:33098"
+    },
+    {
+      "name": "Karla Peña",
+      "firm": "Travieso Evans Arria Rengel & Paz",
+      "band": "Band 3",
+      "rank_type": "3",
+      "years_ranked": 0,
+      "edition": 2027,
+      "profile_path": "/lawyer/karla-pena-latin-america-9:1388936"
+    },
+    {
+      "name": "Héctor Martínez",
+      "firm": "Baker McKenzie",
+      "band": "Associates to watch",
+      "rank_type": "W",
+      "years_ranked": 1,
+      "edition": 2027,
+      "profile_path": "/lawyer/hector-martinez-latin-america-9:1213819"
+    }
+  ],
+  "total_firms": 8,
+  "total_individuals": 19,
+  "editorial_summary": "",
+  "observed_practice": "Public Law",
+  "observed_jurisdiction": "Venezuela",
+  "edition": "2027",
+  "listing_complete": false,
+  "source_url": "https://chambers.com/legal-rankings/public-law-venezuela-9:572:229:1",
+  "content_sha256": "096e00af8a621bf17db21f8eedbb12763174e12f8e63ba4e53df0f127cf1a4c3",
+  "parser_version": "ranking-evidence-v1",
+  "scraped_at": "2026-12-03T21:23:45Z",
+  "cache_valid_until": "2027-01-02T21:23:45Z",
+  "cache_key": "chambers_partners_public_law_venezuela"
+}

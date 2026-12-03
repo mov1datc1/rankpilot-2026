@@ -18,8 +18,17 @@ class ProfileResearchTests(unittest.TestCase):
         self.assertEqual(result['commentary'][0]['text'],'Advises on tax disputes.')
         self.assertNotIn('Self-promotional',str(result));self.assertEqual(len(result['content_sha256']),64)
     def test_wrong_scope_identity_employer_and_edition_fail(self):
-        for change in ({'practice':'Real Estate'},{'country':'Venezuela'},{'edition':'2026'}, {'subject':{'kind':'individual','name':'Sofia Vega','firm':'Other Firm'}}, {'subject':{'kind':'individual','name':'Sofia Other','firm':'Example Legal'}}):
+        for change in ({'edition':'2026'}, {'subject':{'kind':'individual','name':'Sofia Vega','firm':'Other Firm'}}, {'subject':{'kind':'individual','name':'Sofia Other','firm':'Example Legal'}}):
             with self.subTest(change=change):self.assertEqual(self.parse(**change)['status'],'scope_or_identity_unresolved')
+    def test_a_lawyer_ranked_in_another_practice_is_a_research_result(self):
+        # v1.0.135: the identified lawyer is not ranked in the practice researched; what the
+        # official profile states (another practice or country) is kept, never "unresolved".
+        for change in ({'practice':'Real Estate'},{'country':'Venezuela'}):
+            with self.subTest(change=change):
+                result=self.parse(**change)
+                self.assertEqual(result['status'],'ranked_in_other_practice')
+                self.assertEqual([(r['practice'],r['jurisdiction']) for r in result['person']['rankings']],[('Tax','Mexico')])
+                self.assertEqual(result['commentary'],[])
     def test_unofficial_urls_and_redirect_targets_rejected(self):
         for url in ('https://chambers.com.evil.test/lawyer/a','http://chambers.com/lawyer/a','https://chambers.com@evil.test/lawyer/a','https://chambers.com/law-firm/a','https://chambers.com:444/lawyer/a'):
             with self.assertRaises(ValueError):official_url(url)

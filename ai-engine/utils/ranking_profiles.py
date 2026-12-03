@@ -9,7 +9,40 @@ from urllib.parse import urljoin, urlparse
 
 import httpx
 
-VERSION = 'official-profile-evidence-v1'
+# v2 (v1.0.135, norm: research before asking, and use what was retrieved): the official profile
+# of a lawyer states every ranking of that lawyer, in every practice, with the years ranked,
+# and lists the firm's other ranked lawyers. v1 read the page and kept only the ranking of the
+# one practice researched; a lawyer ranked in another practice came back "unresolved" and the
+# Audit called that lawyer insufficiently documented.
+VERSION = 'official-profile-evidence-v2'
+
+
+def person_record(item):
+    """Everything the official profile states about this lawyer's recognition."""
+    years = sorted({int(h['year']) for h in item.get('rankedHistory') or [] if isinstance(h, dict) and str(h.get('year') or '').isdigit()})
+    rankings = [{'practice': r.get('practiceAreaName'), 'jurisdiction': r.get('locationName'),
+                 'category': r.get('rankDescription') or r.get('rankName'), 'years_ranked': r.get('rankedYearsCount'),
+                 'department_ranked': r.get('isDepartmentRanked'), 'guide': r.get('publicationTypeName')}
+                for r in item.get('rankings') or [] if isinstance(r, dict) and r.get('practiceAreaName')]
+    return {'name': item.get('fullName'), 'firm': item.get('organisationName'), 'years_ranked': item.get('rankedYearsCount'),
+            'first_year': years[0] if years else None, 'last_year': years[-1] if years else None, 'rankings': rankings}
+
+
+def firm_roster(data):
+    """The firm's ranked lawyers as the official profile page lists them, in every practice."""
+    rows = []
+    for body in data:
+        if not (isinstance(body, list) and body and isinstance(body[0], dict) and 'displayName' in body[0]):
+            continue
+        for person in body:
+            rank = next((r for r in person.get('ranks') or [] if isinstance(r, dict)), {})
+            category = rank.get('rankDescription') or rank.get('rankName')
+            if person.get('isRanked') and person.get('displayName') and category:
+                row = {'name': person['displayName'], 'practice': person.get('practiceAreaName'), 'jurisdiction': person.get('locationName'),
+                       'category': category, 'department_head': bool(person.get('isDepartmentHead'))}
+                if row not in rows:
+                    rows.append(row)
+    return rows
 
 
 def official_url(path):
@@ -67,7 +100,7 @@ def parse_profile(document,url,subject,practice,country,edition):
     candidates=[b for b in data if isinstance(b,dict) and ('fullName' in b and 'rankings' in b if individual else 'departmentProfileUrl' in b)]
     def scope(item):
         return normalize(_normalize_practice_area(item.get('practiceAreaName','')))==normalize(_normalize_practice_area(table_practice('chambers',practice))) and normalize(item.get('locationName'))==normalize(country)
-    matches=[]
+    matches=[];identified=[]
     for item in candidates:
         name=item.get('fullName') if individual else item.get('organisationParentName')
         exact=normalize(name)==normalize(subject['name'])
@@ -75,11 +108,22 @@ def parse_profile(document,url,subject,practice,country,edition):
         linked_variant=individual and subject.get('identity_basis') in ('source_supplied_official_profile','official_table_same_firm') and min(len(supplied),len(observed))>=2 and (supplied<=observed or observed<=supplied)
         if not exact and not linked_variant:continue
         if individual and normalize(item.get('organisationName'))!=normalize(subject.get('firm')):continue
+        if individual:identified.append(item)
         rankings=[r for r in item.get('rankings',[]) if scope(r)] if individual else ([item] if scope(item) else [])
         year=item.get('latestPublication',{}).get('year')
         if not rankings or not year or (str(edition).lower()!='current' and str(year)!=str(edition)):continue
         matches.append((item,rankings))
-    if len(matches)!=1:return {'status':'scope_or_identity_unresolved','subject':subject,'source_url':url}
+    if len(matches)!=1:
+        if individual and len(identified)==1 and not any(scope(r) for r in identified[0].get('rankings',[])):
+            # The lawyer is identified and is not ranked in the practice researched: what the
+            # profile does state (another practice, the years ranked) is a research result.
+            person=person_record(identified[0])
+            return {'status':'ranked_in_other_practice' if person['rankings'] else 'no_ranking_listed','subject':subject,'source_url':url,
+                    'content_sha256':hashlib.sha256(document.encode()).hexdigest(),'retrieved_at':datetime.now(timezone.utc).isoformat(),
+                    'parser_version':VERSION,'practice_area':practice,'jurisdiction':country,
+                    'edition':(identified[0].get('latestPublication') or {}).get('year'),'observed_name':identified[0].get('fullName'),
+                    'person':person,'firm_roster':firm_roster(data),'commentary':[]}
+        return {'status':'scope_or_identity_unresolved','subject':subject,'source_url':url}
     item,rankings=matches[0];publication=item['latestPublication']['id']
     commentary=[]
     for body in data:
@@ -96,6 +140,7 @@ def parse_profile(document,url,subject,practice,country,edition):
             'practice_area':practice,'jurisdiction':country,'edition':item['latestPublication']['year'],
             'observed_name':item.get('fullName') if individual else item.get('organisationParentName'),
             'observed_band':rankings[0].get('rankDescription') or rankings[0].get('rankName') if individual else (item.get('ranks') or [{}])[0].get('rankName'),
+            **({'person':person_record(item),'firm_roster':firm_roster(data),'years_ranked':rankings[0].get('rankedYearsCount')} if individual else {}),
             'commentary':commentary,'limitations':['Profile observations are external context, not evidence of work in the uploaded submission. Years ranked do not establish historical band movement. Firm-provided biographies are excluded.']}
 
 
@@ -111,4 +156,4 @@ def research_profiles(subjects,practice,country,edition):
     selected=list(unique.values())[:24]
     with ThreadPoolExecutor(max_workers=3) as executor:results=list(executor.map(read,selected))
     return {'version':VERSION,'profiles':results,'requested':len(unique),'attempted':len(selected),
-            'limitations':['Historical band movement has not been independently retrieved.']+(['Profile research cap reached; remaining subjects are not verified.'] if len(unique)>24 else [])}
+            'limitations':(['Profile research cap reached; remaining subjects are not verified.'] if len(unique)>24 else [])}

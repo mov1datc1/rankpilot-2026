@@ -1,3 +1,23 @@
+## 1.0.135: the research uses what it retrieves
+
+**Why.** The editorial owner's criteria make the tool responsible for a lawyer's current ranking and its history, the composition of the bands, the categories a directory uses and the competitive benchmark, and call information retrieved and not used a critical error. A reading of the research step found that most of that information was already being downloaded and then discarded:
+- The ranking table lists the ranked lawyers by category with their years ranked, names the categories the table uses and carries the directory's overview of the market. Only the firms' names and bands reached the analysis.
+- A lawyer's official profile states every ranking of that lawyer, in every practice, with the years ranked, and lists the firm's other ranked lawyers. Only the ranking of the one practice researched was kept; a lawyer ranked in another practice came back "unresolved" and the Audit called that lawyer insufficiently documented.
+- Three competitors were read, whichever came first in the table.
+
+**Changes.**
+- `ranking_profiles` (v2): `person_record` keeps every ranking and the years; `firm_roster` keeps the firm's ranked lawyers; an identified lawyer who is not ranked in the practice researched is `ranked_in_other_practice`, with what the profile states.
+- `ranking_verifier`: the direct competitors are the firms of the same band, or of the entry band for a firm that is not in the table, and of the band above, each with its reason (`direct_competitors`); `market_context` carries the firms by band, the categories, the ranked lawyers by category and the firm's own lawyers in the table; each lawyer's row carries the years ranked, the first year and the rankings in other practices.
+- `fact_sheet`: the research reaches every writer and reviewer (`case.market`, `case.firm_roster_official`, and per lawyer `years_ranked`, `ranked_since`, `other_rankings`), with the rule that none of it is ever asked of the firm and that a category is proposed only among the table's own.
+- Audit: the current position states the years in the directory and a ranking in another practice; a further matter leader the directory ranks in another practice is assessed as such, and the same person written in two ways in the sources is identified through the directory's roster; the writer is told to build the competitive position on the research; a question to the firm about the table's categories is a finding of the Audit's own slots.
+- Team work written as a list ("The team:" and one act per line) is now read as the team's work, so the profile of a team member can state it.
+- A matter narrative that hangs the team's work on the leaders by a participle, and form voice inside a narrative ("the matter was recorded as"), are findings.
+- A pre-review of the Audit that the provider does not answer no longer ends the job: the letter goes on to the independent review of the exact files. One slow call in that stage had ended a real job and lost every paid step.
+
+**Checked.** Python 1,277 OK. Live research replay on a real case (no model cost): six direct competitors with their reason instead of three; the ranked lawyer with the years ranked and the first year; a partner ranked in another practice with that ranking; the firm's roster; four individual categories. Paid replay of the final stage and the Audit on the saved state of the failed run (0.65 USD): the team member's biography states the team's work and the lawyer's standing in the other practice, and the reviewer uses the table's categories.
+
+**Not covered.** No complete run on this version yet. The history is the years ranked, not the band of each year. Sources other than the directory's own table and profiles are not read. The Audit's sections are unchanged: the roadmap, the gap analysis and the prioritised questions are the next package. A slow call of the Audit writer itself still ends the stage.
+
 ## 1.0.134: the editorial owner's criteria are the specification the tool reads
 
 **Why.** A full reading of the engine's doctrine (some four hundred instruction texts and the code rules) against the editorial owner's written criteria found why versions kept failing her review while the final judge's objections went down. Four causes:

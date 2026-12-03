@@ -86,7 +86,7 @@ def letter_contract(state, base):
     return create_model('SharedDecisionAudit',__base__=base,leadership=(leadership,...))
 
 
-from core.ranking_wording import VERIFIED, _CHECK, _BAND, check as _check, current_position as _current_position, declared as _declared, verification_status, observed_band as _observed_band
+from core.ranking_wording import VERIFIED, _CHECK, _BAND, check as _check, current_position as _current_position, declared as _declared, verification_status, observed_band as _observed_band, directory_record as _directory_record
 
 
 def _category(value):
@@ -108,6 +108,10 @@ def decision_heading(candidate,state=None):
     observed=_observed_band(state,candidate.get('name'))
     position=(observed+', en la tabla vigente del directorio') if observed else _current_position(
         _declared((state or {}).get('package'),candidate.get('name')) or candidate.get('current_ranking'),verification_status(state,candidate.get('name')))
+    # v1.0.135: the years ranked and a ranking in another practice are part of the position.
+    record=_directory_record(state,candidate.get('name'))
+    if record:
+        position=(position+' ('+record+')') if observed else (position.replace('sin ranking','sin ranking en esta práctica',1)+'; en el directorio figura como '+record)
     return (candidate['name']+' — Decisión: '+label+needed+
             '. Situación actual: '+position+
             '. Categoría propuesta: '+_category(candidate.get('suggested_ranking'))+'.')
