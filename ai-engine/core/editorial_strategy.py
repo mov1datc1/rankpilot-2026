@@ -62,7 +62,12 @@ information: name exactly what to obtain, such as the lawyer's own role, technic
 autonomy, client contact or responsibilities on named mandates); development_potential
 (the lawyer is building a profile that can carry a candidacy in a later cycle: state
 what would develop it); inviable (the lawyer practises in another area or the evidence
-contradicts a candidacy). Thin evidence alone never makes a candidacy inviable.'''
+contradicts a candidacy). Thin evidence alone never makes a candidacy inviable. The categories a table
+uses for individuals are in fact_sheet case.market.individual_categories: a category is
+one of them (for an associate, the associates' category when the table has one), and
+which category applies is never a pending criterion nor a question to the firm. A ranking
+in another practice (fact_sheet other_rankings) is that lawyer's recognised standing: say
+so, and assess this practice on the work documented here.'''
 
 MATTER_SIGNIFICANCE = '''MATTER SIGNIFICANCE: judge each matter on five separate dimensions and
 never let one stand for another: (1) the client's prominence, (2) the complexity of the

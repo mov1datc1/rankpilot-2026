@@ -94,7 +94,31 @@ def additional_leaders(package, strategy):
                 key=same
             item=result.setdefault(key,{'name':name,'matter_ids':[]})
             if matter['id'] not in item['matter_ids']: item['matter_ids'].append(matter['id'])
-    return list(result.values())
+    return with_official_roster(list(result.values()),package)
+
+
+def with_official_roster(leaders,package):
+    """v1.0.135: the directory's own list of the firm's ranked lawyers identifies a leader the
+    sources write in two ways (a second forename in one matter, a second surname in another)
+    and states that leader's rankings in other practices."""
+    roster=[r for r in ((package.get('ranking_verification') or {}).get('firm_roster') or []) if isinstance(r,dict) and r.get('name')]
+    if not roster: return leaders
+    names={}
+    for row in roster: names.setdefault(identity(row['name']),[]).append(row)
+    def official(name):
+        words=identity(name).split()
+        fits=[k for k in names if k.split()[0]==words[0] and (set(words)<=set(k.split()) or set(k.split())<=set(words))]
+        return fits[0] if len(fits)==1 else None
+    merged={}
+    for leader in leaders:
+        key=official(leader['name'])
+        if key is None:
+            merged[('source',identity(leader['name']))]=leader;continue
+        entry=merged.setdefault(('official',key),{'name':leader['name'],'matter_ids':[],'official_name':names[key][0]['name'],
+            'official_rankings':[{k:r.get(k) for k in ('practice','jurisdiction','category')} for r in names[key]]})
+        if len(leader['name'].split())>len(entry['name'].split()): entry['name']=leader['name']
+        entry['matter_ids']+=[m for m in leader['matter_ids'] if m not in entry['matter_ids']]
+    return list(merged.values())
 
 
 def case_errors(package, strategy, proposal):

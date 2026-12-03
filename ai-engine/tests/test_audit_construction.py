@@ -193,7 +193,10 @@ class AuditConstructionTests(unittest.TestCase):
         self.assertTrue(result['letter']['portfolio'])
         self.assertEqual(result['audit_review']['status'], 'review_unavailable')
         self.assertTrue(any(call.get('usage_status') == 'unknown' for call in result['trace']))
-        self.assertFalse(result['writer_validated'])
+        # v1.0.135: the letter goes on to the independent review of the exact files; a
+        # pre-review the provider did not answer no longer ends the job.
+        self.assertTrue(result['writer_validated'])
+        self.assertEqual(result['errors'], [])
         self.assertEqual(len(provider.calls), 2)
 
     def test_graph_writer_uses_constructed_audit_and_persists_its_state(self):

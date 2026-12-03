@@ -61,6 +61,19 @@ not relate to each other (the legal nature or basis of a proceeding in the narra
 institution or a place in a form cell): each one stays where the source puts it, none is
 removed or replaced by a generic expression, no sentence joins them into a single statement
 the source never makes, and the Audit asks the firm once to confirm how they relate.
+A lawyer's years_ranked, ranked_since and other_rankings are what the official directory
+states about that lawyer: a ranking in another practice is a credential of that lawyer and
+of the firm, stated as such; it never makes that lawyer ranked in this practice and that
+lawyer is never called undocumented for lacking a ranking here.
+case.market is the official table of this practice as the application retrieved it: the
+firms by band, the direct competitors with the reason they are the comparison (the same
+band, or the entry band for a firm not yet in the table, and the band above), the
+categories this table uses for individuals, how many lawyers each holds and the firm's own
+lawyers in it. case.firm_roster_official lists the lawyers of the firm the directory ranks
+in any practice: a matter leader who appears there is a recognised lawyer of that other
+practice. These are research results of the application: the Audit builds the competitive
+position on them, a category is proposed only among individual_categories, and none of
+them is ever asked of the firm.
 fact_sheet adds no fact about the legal work and never replaces the sources for the
 substance of a mandate.''')
 REVIEW_RULE = RULE + (''' When reviewing, a statement about one of these facts that
@@ -233,9 +246,15 @@ def build(package, strategy=None, development=None, person=None):
                   if isinstance(h, dict) and identity(h.get('name'))]
     heads = {identity(n) for n in head_names}
     verified = {}
+    official = {}
     for item in ((package.get('ranking_verification') or {}).get('individuals') or []):
         if isinstance(item, dict) and str(item.get('status') or '').startswith('verified') and str(item.get('observed_band') or '').strip():
             verified[identity(item.get('lawyer_name'))] = str(item['observed_band']).strip()
+        if isinstance(item, dict):
+            # v1.0.135: what the official directory states about this lawyer beyond this table.
+            facts = {k: item[k] for k in ('years_ranked', 'ranked_since', 'other_rankings') if item.get(k)}
+            if facts:
+                official[identity(item.get('lawyer_name'))] = facts
     decisions = {identity(c.get('name')): c for c in (development or {}).get('candidates', []) if isinstance(c, dict)}
     lawyers = []
     for profile in package.get('lawyers', []):
@@ -266,6 +285,7 @@ def build(package, strategy=None, development=None, person=None):
             entry['declared_ranking'] = str(declared) + ' (declared by the firm: a fact of the case; official verification only confirms it)'
         if key in verified:
             entry['verified_ranking'] = verified[key] + ' (verified by the application in the official table)'
+        entry.update(official.get(key) or {})
         alone, shared, team = [], [], []
         for m in matters:
             role = roles[m.get('id')]
@@ -290,9 +310,36 @@ def build(package, strategy=None, development=None, person=None):
         named = department_heads(package)
         if named:
             case['department_heads'] = named
+        case.update(market_facts(package))
         if case:
             sheet['case'] = case
     return sheet
+
+
+def market_facts(package):
+    """The official table of this practice and the firm's ranked lawyers, as the research
+    retrieved them (v1.0.135). Facts of the directory, never of the firm's work."""
+    research = package.get('ranking_verification') or {}
+    context = research.get('market_context') or {}
+    facts = {}
+    if context.get('status') == 'table_and_universe':
+        market = {'firm_in_table': bool(context.get('firm_in_table')), 'firm_bands': context.get('firm_bands') or [],
+                  'direct_competitors': [{k: c.get(k) for k in ('name', 'band', 'comparison')} for c in context.get('competitors') or [] if c.get('comparison')],
+                  'individual_categories': context.get('individual_categories') or [],
+                  'ranked_lawyers': [{'category': g.get('category'), 'count': len(g.get('lawyers') or [])} for g in context.get('individuals') or []],
+                  'own_lawyers_in_table': context.get('own_lawyers_in_table') or []}
+        if context.get('firm_band'):
+            market['firm_band'] = context['firm_band']
+        if context.get('market_overview'):
+            market['market_overview'] = context['market_overview']
+        source = context.get('source') or {}
+        if isinstance(source, dict) and source.get('edition'):
+            market['table'] = ' '.join(str(source.get(k) or '') for k in ('guide', 'edition', 'observed_practice', 'observed_jurisdiction')).strip()
+        facts['market'] = market
+    roster = [{k: r.get(k) for k in ('name', 'practice', 'category')} for r in research.get('firm_roster') or [] if isinstance(r, dict)]
+    if roster:
+        facts['firm_roster_official'] = roster
+    return facts
 
 
 def for_call(state, role, payload):

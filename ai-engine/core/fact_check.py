@@ -26,7 +26,7 @@ SENTENCE = re.compile(r'(?<=[.!?;])\s+|\n+')
 # ---- source facts derived in code (no model reading) ------------------------------------------
 
 # A sentence of the source where the team, the firm or "we" did the work.
-TEAM_ACT = re.compile(r"\b(?:we|our\s+(?:[\w-]+\s+){0,3}?(?:team|firm)(?:\s+of\s+\w+)?|the\s+(?:[\w-]+\s+){0,3}?team(?:\s+of\s+\w+)?|the\s+firm|the\s+department)\s+(?:also\s+|then\s+|successfully\s+|jointly\s+)?"
+TEAM_ACT = re.compile(r"\b(?:we|our\s+(?:[\w-]+\s+){0,3}?(?:team|firm)(?:\s+of\s+\w+)?|the\s+(?:[\w-]+\s+){0,3}?team(?:\s+of\s+\w+)?|the\s+firm|the\s+department)\s*:?\s+(?:also\s+|then\s+|successfully\s+|jointly\s+)?"
                       r"(?:argu|advanc|draft|develop|prepar|present|submit|fil|fram|built|build|rais|assert|contend|challeng|design|analy[sz]|obtain|secur|defend|litigat|negotiat|structur|initiat|launch|brought|bring|lodg|promot|request|achiev)\w*", re.I)
 SOURCE_KEYS = ('summary', 'source_excerpt', 'rawNotes', 'otherInfo', 'description')
 
@@ -38,7 +38,11 @@ def source_text(matter):
 def team_acts(matter):
     """The source's sentences in which the team or the firm did the work (at most three)."""
     out = []
-    for sentence in SENTENCE.split(source_text(matter)):
+    # v1.0.135: a source that writes the team's work as a list ("The team:" and one act per line)
+    # is read as one sentence; until now it gave no team act, so a team member's profile had
+    # nothing to state and stayed generic.
+    text = re.sub(r',\s*\n+\s*', ', ', re.sub(r':\s*\n+\s*', ': ', source_text(matter)))
+    for sentence in SENTENCE.split(text):
         sentence = ' '.join(sentence.split())
         if sentence and TEAM_ACT.search(sentence) and sentence not in out:
             out.append(' '.join(sentence.split()[:45]))
@@ -89,6 +93,7 @@ AUTHORED = re.compile(r"\b(?:lead|leads|led|leading|direct\w*|head\w*|coordinat\
 ABSENCE = re.compile(r"\b(?:does|do)\s+not\s+(?:currently\s+)?(?:appear|feature)|\b(?:is|are)\s+(?:currently\s+)?(?:not\s+(?:ranked|listed|included|covered)|unranked|absent)\b|"
                      r"\bnot\s+(?:currently\s+)?(?:ranked|listed)\s+in\b|\babsent\s+from\s+the\s+(?:table|ranking|guide)\b|\bthe\s+current\s+table\s+(?:shows|lists|places)\b", re.I)
 ENTRY = re.compile(r"\bentry[- ]?(?:band|level|tier)\b|\bfirst[- ]time\b|\binitial\s+(?:ranking|recognition|listing)\b|\bnew\s+entr", re.I)
+CATEGORY_QUESTION = re.compile(r"(?:confirm\w*|determin\w*|verific\w*|establish\w*|aclarar|precisar)[^.;]{0,60}?(?:categor[ií]a|category)[^.;]{0,40}?(?:aplicable|applicable|applies|aplica)|(?:categor[ií]a|category)\s+(?:individual\s+)?(?:aplicable|applicable)\s+(?:a|to)\s+(?:los\s+)?(?:asociad\w+|associates?)", re.I)
 HEAD_WORDS = re.compile(r"\bheads?\b|\bheaded\b|\bhead\s+of\b|\bleads?\s+the\s+(?:department|practice|team)\b", re.I)
 
 
@@ -126,7 +131,7 @@ def _matter_of_field(development, path):
 
 def findings(package, strategy, development, skip_b9_c2=False):
     """Findings on the Submission fields. skip_b9_c2: the final stage writes them later."""
-    from core.fact_sheet import lead_scope, department_heads
+    from core.fact_sheet import lead_scope, department_heads, listed_names
     out = []
     fields = public_fields(development, skip_b9_c2)
     register = {m.get('id'): m for m in package.get('matters', [])}
@@ -168,6 +173,12 @@ def findings(package, strategy, development, skip_b9_c2=False):
             for m in AUTHORED.finditer(c.get('submission_bio') or ''):
                 out.append(_finding('actor', path, f'Makes {c.get("name")} the author of work the source attributes to the team ("{m.group("act").strip()}"): keep the lawyer as the one who leads and state that the team did that work.'))
 
+    for i, draft in enumerate(development.get('matters', [])):
+        matter = register.get(draft.get('matter_id'), {})
+        leads = [n for n in listed_names(matter.get('leadPartner') or matter.get('lead_partner')) if n]
+        if team_acts(matter) and leads and not any(person_acts(matter, n) for n in leads):
+            for m in AUTHORED.finditer(draft.get('text') or ''):
+                out.append(_finding('actor', f'matters/{i}/text', f'Makes the lead lawyers the authors of work the source attributes to the team ("{m.group("act").strip()}"): state the firm\'s work first and then who led the mandate and who took part.'))
     # 3. Ranking: a lawyer the firm declares ranked is never proposed for an entry band;
     #    an unverified table is never stated as a fact.
     for i, c in enumerate(candidates):
@@ -331,6 +342,14 @@ def audit_findings(package, development, texts):
     out = []
     register = {m.get('id'): m for m in package.get('matters', [])}
     status = {identity(i.get('lawyer_name')): str(i.get('status') or '') for i in ((package.get('ranking_verification') or {}).get('individuals') or []) if isinstance(i, dict)}
+    # v1.0.135 (norm: research before asking): a question the tool must answer itself. Checked on
+    # the Audit's own slots, which have a repairer; a candidate's internal fields have none, so
+    # there the answer is given to the planner in the fact sheet instead of being demanded later.
+    categories = ', '.join((((package.get('ranking_verification') or {}).get('market_context') or {}).get('individual_categories') or []))
+    for path, text, _ in texts:
+        hit = CATEGORY_QUESTION.search(str(text or ''))
+        if hit:
+            out.append(_finding('ranking', path, f'Pide a la firma un dato del directorio («{hit.group(0)}»). Las categorías de una tabla las investiga Rankings Decoded' + (f' (esta tabla usa: {categories})' if categories else '') + ': retira la pregunta y, si procede, nombra la categoría.'))
     for path, text, _ in texts:
         for m in LOG_ES.finditer(str(text or '')):
             out.append(_finding('log', path, f'Describe la mecánica de una búsqueda o usa vocabulario interno de la herramienta («{m.group(0)}»). El Audit presenta la conclusión y, si algo falta por investigar, dice que está pendiente para Rankings Decoded; nunca relata la consulta.'))

@@ -181,7 +181,12 @@ class SelectionSemanticTests(unittest.TestCase):
         benchmark={'firms':[{'name':'Our Firm','band':'Band 2'},{'name':'Peer','band':'Band 1'}]}
         self.assertEqual(market_context({'status':'not_found'},benchmark)['status'],'unavailable')
         result=market_context({'status':'verified_match','firm_name':'Our Firm'},benchmark)
-        self.assertEqual(result['status'],'table_only');self.assertEqual([c['name'] for c in result['competitors']],['Peer'])
+        # v1.0.135: the downloaded table reaches the analysis whole (firms by band, the direct
+        # competitor and why, the categories and the ranked lawyers), without a disclaimer.
+        self.assertEqual(result['status'],'table_and_universe');self.assertEqual([c['name'] for c in result['competitors']],['Peer'])
+        self.assertEqual(result['competitors'][0]['comparison'],'band above');self.assertEqual(result['limitations'],[])
+        self.assertEqual(result['firm_bands'],[{'band':'Band 1','firms':['Peer']},{'band':'Band 2','firms':['Our Firm']}])
+        self.assertTrue(result['firm_in_table'])
 
     def test_unavailable_reviewer_preserves_selector_without_fabricating_approval(self):
         from core.review_graph import selection_review, select_or_reuse

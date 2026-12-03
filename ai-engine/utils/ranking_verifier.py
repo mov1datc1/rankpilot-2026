@@ -9,7 +9,7 @@ from datetime import datetime, timezone, timedelta
 from urllib.parse import urlparse
 from utils.benchmark_scraper import scrape_rankings, _normalize_practice_area, table_practice, _get_url_config
 
-MATCHING = 'ranking-match-v2'
+MATCHING = 'ranking-match-v3'  # v3 (v1.0.135): peers by band, every ranking of a lawyer, the firm's roster
 
 
 def normalize(value):
@@ -127,6 +127,8 @@ def compare_individual_claim(lawyer, firm, directory, practice, jurisdiction, ed
     result['subject_type'] = 'individual'
     if len(candidates) == 1 and result.get('observed_band'):
         result['observed_name'] = candidates[0].get('name')
+        if candidates[0].get('years_ranked'):
+            result['years_ranked'] = candidates[0]['years_ranked']
         if not exact:
             result['identity_basis'] = 'official_table_same_firm'
     dir_label = 'Chambers' if 'chambers' in directory.lower() else 'The Legal 500' if '500' in directory.lower() else directory
@@ -185,9 +187,11 @@ def verify_ranking_claim(package, previous=None):
         def band_number(value):
             match=re.search(r'\d+',str(value or ''))
             return int(match.group()) if match else 99
-        target=band_number((own or {}).get('band') or package.get('requested_target') or package.get('target_band'))
-        peers.sort(key=lambda f:abs(band_number(f.get('band'))-target))
-        subjects.extend({**f,'kind':'competitor'} for f in peers[:3] if f.get('profile_path'))
+        # v1.0.135 (norm, competitive intelligence): the direct competitors are the firms of the
+        # same band and of the band immediately above. For a firm that is not in the table the
+        # reference is the band a new entrant joins, the lowest one. Until v1.0.134 three firms
+        # were read, whichever came first.
+        subjects.extend({**f,'kind':'competitor'} for f in direct_competitors(own, peers) if f.get('profile_path'))
     for person in result['individuals']:
         if person['status'].startswith('verified') and person.get('evidence',{}).get('profile_path'):
             subjects.append({'name':person['lawyer_name'],'firm':args[0],'kind':'individual','profile_path':person['evidence']['profile_path'],
@@ -206,8 +210,41 @@ def verify_ranking_claim(package, previous=None):
             declared=person.get('declared_band')
             status='verified_observation' if not declared or normalize(declared)=='ranked' else 'verified_match' if normalize(declared)==normalize(profile['observed_band']) else 'verified_mismatch'
             person.update(status=status,observed_band=profile['observed_band'],evidence={k:profile.get(k) for k in ('source_url','content_sha256','retrieved_at','edition','practice_area','jurisdiction','parser_version','observed_name')},message='Observación individual del perfil oficial vinculado en la fuente, con identidad, firma, práctica, país y edición reconciliados.')
+    # v1.0.135: what the official profiles state beyond the practice researched.
+    scoped=lambda r:normalize(_normalize_practice_area(r.get('practice') or ''))==normalize(_normalize_practice_area(table_practice('chambers',args[2]))) and normalize(r.get('jurisdiction'))==normalize(args[3])
+    for person in result['individuals']:
+        profile=next((p for p in result['profile_research'].get('profiles',[]) if p.get('subject',{}).get('kind')=='individual'
+                      and p['subject']['name']==person['lawyer_name'] and isinstance(p.get('person'),dict)),None)
+        if not profile:continue
+        record=profile['person']
+        here=[r for r in record['rankings'] if scoped(r)]
+        other=[r for r in record['rankings'] if not scoped(r)]
+        if here and here[0].get('years_ranked') and not person.get('years_ranked'):person['years_ranked']=here[0]['years_ranked']
+        if record.get('first_year'):person['ranked_since']=record['first_year']
+        if other:person['other_rankings']=[{k:r.get(k) for k in ('practice','jurisdiction','category','years_ranked')} for r in other]
+        person['official_name']=record.get('name')
+    roster=next((p['firm_roster'] for p in result['profile_research'].get('profiles',[]) if p.get('firm_roster')),[])
+    if roster:result['firm_roster']=roster
     result.update(research_scope=scope_key,research_execution='retrieved_table_and_profiles')
     return result
+
+
+def _band_number(value):
+    match=re.search(r'\d+',str(value or ''))
+    return int(match.group()) if match else None
+
+
+def direct_competitors(own, peers, cap=8):
+    """Firms of the reference band and of the band immediately above, each with the reason."""
+    bands=sorted({b for b in (_band_number(f.get('band')) for f in peers) if b is not None})
+    if not bands:return []
+    reference=_band_number((own or {}).get('band')) or bands[-1]
+    above=max([b for b in bands if b<reference],default=None)
+    reason={reference:'same band' if own else 'entry band'}
+    if above is not None:reason[above]='band above'
+    chosen=[{**f,'comparison':reason[_band_number(f.get('band'))]} for f in peers if _band_number(f.get('band')) in reason]
+    chosen.sort(key=lambda f:(0 if _band_number(f.get('band'))==reference else 1))
+    return chosen[:cap]
 
 
 def market_context(verification, benchmark):
@@ -216,7 +253,30 @@ def market_context(verification, benchmark):
     if not valid:
         return {'status': 'unavailable', 'competitors': [], 'limitations': ['No matched, current, scoped table observation for this firm. Do not claim market calibration.']}
     firms = (benchmark or {}).get('firms', [])
-    return {'status': 'table_only', 'source': verification.get('evidence'),
-            'competitors': [{'name': f.get('name'), 'band': f.get('band'), 'profile_path': f.get('profile_path')}
-                            for f in firms if normalize(f.get('name')) != normalize(verification.get('firm_name'))],
-            'limitations': ['Table positions only; profile commentary, historical trajectory and evidence-based competitor gap analysis have not been retrieved. Do not claim full market calibration.']}
+    own = normalize(verification.get('firm_name'))
+    peers = [f for f in firms if normalize(f.get('name')) != own]
+    own_row = next((f for f in firms if normalize(f.get('name')) == own), None)
+    # v1.0.135 (norm: information retrieved and not used is a critical error). The table that
+    # was downloaded also lists the ranked lawyers by category with their years ranked, names
+    # the categories this table uses and carries the directory's overview of the market; until
+    # v1.0.134 only the firms' names and bands reached the analysis.
+    bands = {}
+    for f in firms:
+        bands.setdefault(str(f.get('band') or ''), []).append(f.get('name'))
+    people = {}
+    for person in (benchmark or {}).get('individuals', []):
+        people.setdefault(str(person.get('band') or ''), []).append(
+            {k: person.get(k) for k in ('name', 'firm', 'years_ranked') if person.get(k) not in (None, '')})
+    categories = list(((benchmark or {}).get('structure') or {}).get('individual_categories') or []) or [c for c in people if c]
+    chosen = {normalize(f.get('name')): f['comparison'] for f in direct_competitors(own_row, peers)}
+    return {'status': 'table_and_universe', 'source': verification.get('evidence'),
+            'competitors': [{'name': f.get('name'), 'band': f.get('band'), 'profile_path': f.get('profile_path'),
+                             **({'comparison': chosen[normalize(f.get('name'))]} if normalize(f.get('name')) in chosen else {})} for f in peers],
+            'firm_bands': [{'band': band, 'firms': names} for band, names in sorted(bands.items(), key=lambda kv: (_band_number(kv[0]) is None, _band_number(kv[0]) or 0, kv[0]))],
+            'individual_categories': categories,
+            'individuals': [{'category': category, 'lawyers': rows} for category, rows in people.items()],
+            'own_lawyers_in_table': [{**{k: p.get(k) for k in ('name', 'years_ranked') if p.get(k) not in (None, '')}, 'category': p.get('band')}
+                                     for p in (benchmark or {}).get('individuals', []) if normalize(p.get('firm')) == own and own],
+            'firm_in_table': bool(own_row), 'firm_band': (own_row or {}).get('band'),
+            **({'market_overview': str(benchmark.get('editorial_summary')).strip()} if (benchmark or {}).get('editorial_summary') else {}),
+            'limitations': []}

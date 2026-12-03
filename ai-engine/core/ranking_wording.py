@@ -44,6 +44,21 @@ def observed_band(state,name):
     return None
 
 
+def directory_record(state,name):
+    """Spanish clauses with what the official directory adds about this lawyer (v1.0.135)."""
+    from core.role_evidence import identity
+    research=((state or {}).get('package') or {}).get('ranking_verification') or {}
+    row=next((r for r in research.get('individuals') or [] if isinstance(r,dict) and identity(r.get('lawyer_name'))==identity(name)),None)
+    if not row:return ''
+    clauses=[]
+    if row.get('years_ranked') and str(row.get('status') or '') in VERIFIED:
+        clauses.append(str(row['years_ranked'])+' años en el directorio'+(', desde '+str(row['ranked_since']) if row.get('ranked_since') else ''))
+    for other in row.get('other_rankings') or []:
+        clauses.append(str(other.get('category'))+' en '+str(other.get('practice'))+' ('+str(other.get('jurisdiction'))+')'
+                       +(', '+str(other['years_ranked'])+' años en el directorio' if other.get('years_ranked') else ''))
+    return '; '.join(clauses)
+
+
 def current_position(text,status=None):
     """Spanish wording of the current-ranking field; never asserts a ranking.
 

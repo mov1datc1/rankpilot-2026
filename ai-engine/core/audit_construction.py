@@ -123,7 +123,18 @@ firm alone holds, ordered by strategic impact, one question per root cause:
   problem, the mechanism used and the result, so that it can be shown.
 Never ask the firm for what the tool must research (a lawyer's current ranking or
 its history, the categories a directory uses, the composition of the bands,
-competitors, a publicly documented career).'''
+competitors, a publicly documented career).
+THE RESEARCH (fact_sheet case.market, case.firm_roster_official and each lawyer's
+verified_ranking, years_ranked, ranked_since and other_rankings) is the official table
+and the official profiles as the application retrieved them. Use all of it:
+executive_assessment states the competitive position from it (how many firms the table
+ranks and in which bands, whether the firm is in it, the direct competitors and why they
+are the comparison, and the firm's own lawyers the table ranks: a lawyer ranked for
+years in a table where the firm itself is not ranked is a central fact of the case);
+leadership states each lawyer's years in the directory and any ranking in another
+practice as that lawyer's standing; an additional leader ranked in another practice is
+a recognised lawyer of that practice, and that, not a missing title or biography, is
+why this filing does not nominate that person here.'''
 # v1.0.134: the editorial owner's criteria for the Audit, the same paragraphs the judge reads.
 TASK = _norm.AUDIT + '\n' + TASK
 
@@ -312,7 +323,8 @@ def slots(state):
             decision = planned.get(_fold(leader['name']), {})
             leaders[f'A{len(leaders)+1:02d}'] = {'obligation_id': obligation['id'], 'name': leader['name'],
                 'matter_ids': list(leader['matter_ids']), 'clients': [name(mid) for mid in leader['matter_ids']],
-                'decision': decision.get('decision', ''), 'remaining_action': decision.get('remaining_action', '')}
+                'decision': decision.get('decision', ''), 'remaining_action': decision.get('remaining_action', ''),
+                **({'official_rankings': leader['official_rankings'], 'official_name': leader.get('official_name')} if leader.get('official_rankings') else {})}
             continue
         match = re.fullmatch(r'comparison:(\d+)', obligation['id'])
         if match and obligation['field'] == 'evidence_gaps':
@@ -393,7 +405,9 @@ def letter_schema(plan):
         people['additional'] = (_strict('AuditAdditionalLeaders', {key: _text(
             'Internal Spanish assessment of ' + item['name'] + f" (maximum {words['leader']} words): documented matter leadership as líder del "
             'asunto, the concrete reason this filing does not nominate this person (not on this practice roster, or no biography or track record '
-            'in this practice in the record) and the fact that would change it. Individual wording; no vocabulary of the tool.', 650)
+            'in this practice in the record) and the fact that would change it. Individual wording; no vocabulary of the tool.'
+            + ((' The directory lists this lawyer of the firm as "' + str(item.get('official_name') or item['name']) + '" (the same person). Official directory rankings of this lawyer, to be stated: ' + '; '.join(
+                f"{r.get('category')} in {r.get('practice')} ({r.get('jurisdiction')})" for r in item['official_rankings']) + '.') if item.get('official_rankings') else ''), 650)
             for key, item in plan['leaders'].items()}), ...)
     gaps = {'other_reserves': (str, Field(max_length=500, description='One Spanish sentence on reserves without an individual comparison; empty string if none.')),
             'exclusions': (str, Field(max_length=2400, description='Every excluded matter, alone or in a named group, with its actual reason, in Spanish (maximum 240 words); empty string when nothing is excluded.'))}
@@ -978,8 +992,11 @@ def write(state, invoke):
     errors = list(dict.fromkeys(d['message'] for d in defects))
     if words > word_limit(state):
         errors.append('El Audit excede la extensión ejecutiva acordada.')
+    # v1.0.135: this review only prepares the final one. When the provider does not answer it,
+    # the letter is kept and goes on to the independent review of the exact files, which reads
+    # the whole Audit; until now one slow call here ended the job and lost every paid step.
     if review_error is not None and _unknown(trace):
-        errors.append('La comprobación del Audit quedó sin resultado confirmado del proveedor; se conserva la carta.')
+        report['status'] = 'review_unavailable'
     report['observations'] = defects
     report['analytical_words'] = words
     # Proofs travel with the Submission receipts to the exact-file review; a
