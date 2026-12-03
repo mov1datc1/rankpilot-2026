@@ -1,7 +1,7 @@
 {
   "version": "review-core-v3.3",
   "status": "implemented_project_policy",
-  "owner_endorsement": "Not claimed. Derived from the approved implementation direction, observed failures and reviewed references.",
+  "owner_endorsement": "RP16 and the norm in core/norm.py follow the editorial owner's written criteria of 1 Dec 2026. The other rules derive from the approved implementation direction, observed failures and reviewed references; where one differs from the norm, the norm prevails and the rule is corrected.",
   "references": [
     {
       "id": "editorial-reference-1",
@@ -109,7 +109,7 @@
     },
     {
       "id": "RP16",
-      "criterion": "Temporal eligibility: missing research_period, exact start/end dates or matter status is incomplete metadata, not proof of ineligibility. These gaps are non-blocking warnings and must not prevent selection, drafting or delivery by themselves. A standard template heading such as 'Work Highlights in last 12 months' does not by itself turn missing metadata into an unsupported factual claim. Use supplied narrative evidence of activity, including ongoing work, without inventing dates or a completed outcome; longstanding matters may qualify through activity in the relevant period. Ask once for the research window or confirmation of relevant activity, not exact start AND end dates for every mandate. Do not assume the research window from today's date or the ranking edition. A critical temporal defect requires a concrete contradiction between supplied evidence and the artifact (for example, a matter ended before an explicitly supplied window with no subsequent activity but is presented as current), or an invented specific date/status/outcome. Identify the matter and quote the conflicting source and artifact claims. Unknown dates alone never justify exclusion. Keep metadata reminders in the internal Audit, not public submission prose.",
+      "criterion": "Temporal eligibility: missing research_period, exact start/end dates or matter status is incomplete metadata, not proof of ineligibility. These gaps never prevent selection, drafting or the delivery of the draft with its Audit, and never justify a rewrite or an exclusion; a matter whose dates do not allow its eligibility to be decided needs the firm's confirmation before the DEFINITIVE sending to the directory (action_required=request_information, resolver=client), asked once in the Audit as what legal work was done in the period, which milestones were reached and what the team contributed. A standard template heading such as 'Work Highlights in last 12 months' does not by itself turn missing metadata into an unsupported factual claim. Use supplied narrative evidence of activity, including ongoing work, without inventing dates or a completed outcome; longstanding matters may qualify through activity in the relevant period. Ask once for the research window or confirmation of relevant activity, not exact start AND end dates for every mandate. Do not assume the research window from today's date or the ranking edition. A critical temporal defect requires a concrete contradiction between supplied evidence and the artifact (for example, a matter ended before an explicitly supplied window with no subsequent activity but is presented as current), or an invented specific date/status/outcome. Identify the matter and quote the conflicting source and artifact claims. Unknown dates alone never justify exclusion. Keep metadata reminders in the internal Audit, not public submission prose.",
       "scope": "all_practices",
       "test_required": true
     },
@@ -126,7 +126,7 @@
       "test_required": true
     }
   ],
-  "prompt_revision": "scoped-methodology-repair-handoff-v72",
+  "prompt_revision": "owner-norm-2026-12-01-v73",
   "application_rules": {
     "restricted_confidential_delivery": "Under restricted-unconfirmed-v1, a matter with publication_route E and resolved_publication_status confidential or confirmation_required is eligible for confidential delivery and editorial selection without a new publication decision. Consent remains unconfirmed when absent; public identification is forbidden. Preserve explicit source restrictions on the work, result or amount. This rule never establishes client facts or legal merit."
   },

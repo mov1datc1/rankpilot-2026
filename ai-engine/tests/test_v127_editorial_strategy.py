@@ -155,13 +155,16 @@ class Matters(unittest.TestCase):
         self.assertEqual(sheet['clients'][0]['contested_facts'][0]['subject'], 'arbitral forum')
 
     def test_a_v1_register_stays_readable_but_a_new_generation_reads_conflicts(self):
-        self.assertEqual(case_register.VERSION, 'case-register-v2')
-        saved = {'version': 'case-register-v1', 'method': 'model', 'clients': {}, 'matters': {'m1': {'leads': [], 'team': []}}, 'lawyers': {}}
-        self.assertIs(case_register.current({'case_register': saved, 'matters': []}), saved)
+        self.assertEqual(case_register.VERSION, 'case-register-v3')
+        for version in ('case-register-v1', 'case-register-v2'):
+            saved = {'version': version, 'method': 'model', 'clients': {}, 'matters': {'m1': {'leads': [], 'team': []}}, 'lawyers': {}}
+            self.assertIs(case_register.current({'case_register': saved, 'matters': []}), saved)
 
     def test_the_register_compares_form_answers_with_the_narrative(self):
         self.assertIn('cross_border_cell', case_register.MatterFacts.model_fields['material_conflicts'].description)
-        self.assertIn('Report it even when an expert could reconcile', case_register.MatterFacts.model_fields['material_conflicts'].description)
+        # v1.0.134: the nature of a proceeding and its institution are different facts (norm).
+        self.assertIn('are different facts and are never incompatible by themselves', case_register.MatterFacts.model_fields['material_conflicts'].description)
+        self.assertNotIn('even when an expert could reconcile', case_register.MatterFacts.model_fields['material_conflicts'].description)
         self.assertIn('ICC in Paris', case_register.matter_sources({'crossBorder': 'Yes. Arbitration at the ICC in Paris.'}))
 
     def test_writers_receive_the_opening_and_significance_rules(self):

@@ -57,10 +57,14 @@ class InstitutionalProseNamesPublishableClients(unittest.TestCase):
         self.assertIn('generalise only the clients of confidential matters', flat)
         self.assertIn('never describe how a record, form, table or profile lists, names, records or observes them', flat)
 
-    def test_a_confidential_value_has_no_order_of_magnitude(self):
+    def test_a_confidential_value_is_never_a_figure_and_may_be_qualified(self):
+        # v1.0.134 (norm, confidentiality): the figure, its range and its order of magnitude stay
+        # out of public prose; a qualitative word the source supports is permitted.
         for task in (INSTITUTION_TASK, bio_task()):
             flat = ' '.join(task.split())
-            self.assertIn('not even as a range or an order of magnitude', flat)
+            self.assertIn('range or an order of magnitude', flat)
+            self.assertIn('substantial', flat)
+            self.assertNotIn('no size at all', flat)
 
 
 class CategoryReviewSeesTheOfficialObservation(unittest.TestCase):

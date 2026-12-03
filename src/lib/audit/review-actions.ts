@@ -112,6 +112,7 @@ export function reviewIssues(data:any, errors:string[], job?:any) {
     const localizedMessage = /^(Draft edited; validation required\.|(?:Borrador|Contenido) editado; requiere nueva revisión\.)$/.test(message)
       ? 'Tus cambios están guardados. Pulsa «Preparar documentos» para incorporarlos al Submission y al Audit.'
       : message;
+    if(defect?.owner==='rankpilot' && defect?.action==='research') return {message:localizedMessage,...presentation,owner:'Investigación de Rankings Decoded',action:'Esta comprobación corresponde a Rankings Decoded, no a la firma. Tus documentos están disponibles; no necesitas modificar tus datos.',destination:'review' as ReviewDestination};
     if(defect?.owner==='rankpilot') return {message:localizedMessage,...presentation,owner:'Optimización editorial',action:'La optimización automática tiene ajustes pendientes. Pulsa «Preparar documentos» para reanudar el proceso editorial.',destination:'retry-review' as ReviewDestination};
     if (defect?.owner==='user' && presentation.destination==='review') return {message:localizedMessage,...presentation,owner:'Tu confirmación',destination:'wizard' as ReviewDestination};
     return {message:localizedMessage,...presentation};

@@ -9,15 +9,19 @@ from core.editorial_development import MatterDraft
 
 
 class ConfidentialValueHasOneRule(unittest.TestCase):
-    def test_no_writer_is_told_to_give_a_confidential_amount_a_size(self):
+    def test_every_writer_has_the_same_rule_for_a_confidential_amount(self):
+        # v1.0.134. The one rule is the norm's: never the figure, its range or its order of
+        # magnitude; a qualitative characterisation is permitted. Until v1.0.133 ten statements
+        # in six modules forbade "substantial", which the editorial owner allows.
+        from core import fact_check, finale, norm
         bio = ec.bio_task()
         self.assertNotIn('a multi-million-dollar exposure', bio)
-        self.assertIn('has no size at all in public text', bio)
         self.assertIn('A non-monetary figure', bio)
-        self.assertIn('no size at all (no\n"substantial"', ec.INSTITUTION_TASK)
-        self.assertNotIn('state scale qualitatively instead;', ec.INSTITUTION_TASK)
-        self.assertIn('a monetary amount no size at all', inspect.getsource(public_privacy))
-        self.assertIn('never describe its size in words', inspect.getsource(fact_sheet))
+        for text in (bio, ec.INSTITUTION_TASK, finale.BRIEF, inspect.getsource(public_privacy), inspect.getsource(fact_sheet), inspect.getsource(fact_check)):
+            self.assertNotIn('no size at all', text)
+            self.assertNotIn('never describe its size in words', text)
+            self.assertNotIn('never give a size', text)
+        self.assertIn('Turning a confidential figure into a qualitative argument is a\ncapability', norm.CONFIDENTIALITY)
 
 
 class AuditHasRoomForThePeerContrasts(unittest.TestCase):

@@ -23,10 +23,10 @@ export function observationPresentation(finding:any):ObservationPresentation {
     explanation:'Se han colocado en la sección confidencial porque no consta autorización para publicarlos.',
     action:'Si deben seguir siendo confidenciales, no necesitas cambiar nada. Para presentar alguno como público, confirma primero el permiso del cliente en sus datos.',button:'Consultar permisos',destination:'wizard',
   };
-  if(/No se encontró una coincidencia exacta de la firma/i.test(message))return {
-    title:'No se pudo confirmar el ranking actual de la firma',
-    explanation:'La consulta no encontró una coincidencia exacta en la tabla revisada. Esto no significa que la firma carezca de reconocimiento en otras prácticas o ediciones.',
-    action:'Si vas a mencionar un ranking, comprueba la firma, la práctica, el país y la edición en la tabla oficial. Puedes descargar los documentos sin repetir esta consulta.',button:'Consultar ranking',destination:'ranking',
+  if(/No se encontró una coincidencia exacta de la firma|La firma no figura en la tabla vigente/i.test(message))return {
+    title:'La firma no figura en la tabla consultada del directorio',
+    explanation:'Rankings Decoded no encontró a la firma en la tabla vigente del directorio para esta práctica y jurisdicción. Esto no descarta reconocimiento en otras prácticas o ediciones.',
+    action:'No necesitas hacer nada: comprobar el ranking corresponde a Rankings Decoded. Si la firma sí está rankeada en esta práctica, indícalo en sus datos. Puedes descargar los documentos.',button:'Consultar ranking',destination:'ranking',
   };
   if(/^Calidad personal candidates\//.test(message) && /categor[ií]a|madurez|seniority|eligibility/i.test(message))return {title:'Revisa el respaldo de la candidatura individual',explanation:'La revisión no pudo confirmar que la categoría propuesta esté suficientemente respaldada por la experiencia aportada.',action:'Comprueba la categoría y la experiencia de este abogado antes de presentar su candidatura. Consulta el detalle para identificar qué evidencia falta.',button:'Consultar abogado',destination:'lawyers'};
   if(/^(?:Caso personal B9:|Perfil B9:|Calidad personal candidates\/)/.test(message))return {title:'Revisa la aportación personal del abogado',explanation:'El perfil necesita precisar la aportación del abogado o conservar información relevante de sus fuentes. Una actuación de la firma no demuestra por sí sola que él la realizara personalmente.',action:'Compara el perfil con sus asuntos y fuentes. Conserva únicamente responsabilidades y resultados que puedas acreditar.',button:'Consultar abogado',destination:'lawyers'};

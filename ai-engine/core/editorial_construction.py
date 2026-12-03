@@ -168,10 +168,10 @@ mandate, the figures that identify it: never write those figures in submission_b
 A non-monetary figure (a workforce, a number of proceedings) may be stated
 qualitatively ("a workforce of several thousand", "a high-volume portfolio"). A
 monetary amount of a mandate whose value is marked confidential (the value itself, an
-assessment, a claim, an exposure) has no size at all in public text, not even as a range or an order of magnitude
-("seven-figure"): neither the figure nor a word for its size ("substantial",
-"significant", "multi-million"); name the legal concept instead ("a
-tax assessment", "the claims"), whether or not its client is named. Keep the legal
+assessment, a claim, an exposure) never appears in public text as a figure, a range or an order of magnitude
+("seven-figure", "multi-million"); a qualitative word the source supports ("substantial",
+"significant", "high-value") is permitted with the legal concept ("a substantial
+tax assessment"), whether or not its client is named. Keep the legal
 obstacle, action and result.
 A client_sector entry governs how you label that client's business: when disputed,
 give no sector or industry label ("a confidential client"). Bind each original profile unit/entity in
@@ -320,9 +320,9 @@ invent market standing. Both are public: generalise confidential identities and
 identifying combinations of geography, transaction details and private metrics
 while preserving legal work and career credentials. public_disclosure lists the
 client names and the exact figures of every confidential mandate: write none of
-them in B10 or C2; state a non-monetary scale qualitatively instead, and give a
-monetary amount of a mandate whose value is confidential no size at all (no
-"substantial", "significant" or "multi-million"); a disputed client_sector gets
+them in B10 or C2; state a scale qualitatively instead ("a multi-jurisdictional mandate",
+"a substantial tax assessment"), never a figure, a range or an order of magnitude of a
+confidential amount; a disputed client_sector gets
 no sector label. privacy_register gives the
 publication status of every matter: a client whose matter is publishable keeps its
 name in B10 and C2 and is never called confidential. Name the publishable clients
@@ -375,7 +375,7 @@ def privacy_faults(package, strategy, profile):
         metrics={tuple(m) for m in finding['metrics']}
         spans=[s for s in metric_spans(bio) if metric_facts(s) & metrics]
         found.append('PRIVACY: submission_bio prints figures of confidential mandate '+finding['matter_id']+' ('
-                     +', '.join('"'+s+'"' for s in spans[:6])+'). State a non-monetary scale qualitatively; a confidential monetary amount gets no size at all. Keep the legal work, '
+                     +', '.join('"'+s+'"' for s in spans[:6])+'). State the scale qualitatively and print no figure, range or order of magnitude of a confidential amount. Keep the legal work, '
                      'action and result; the exact figures remain in confidential section E.')
     return found
 

@@ -55,8 +55,8 @@ class Submission(unittest.TestCase):
 
     def test_privacy_names_and_sizes(self):
         self.assertIn(('privacy', 'b10'), found(dev(b10='Delta Legal advised Sigma Ports on an audit.')))
-        self.assertIn(('privacy', 'candidates/1/submission_bio'), found(dev(c1_submission_bio='Bruno Lima defends a substantial tax exposure for a confidential client.')))
-        # a lawyer with no confidential-value mandate may describe a large matter
+        # v1.0.134 (norm): a qualitative size for a confidential amount is permitted
+        self.assertNotIn(('privacy', 'candidates/1/submission_bio'), found(dev(c1_submission_bio='Bruno Lima defends a substantial tax exposure for a confidential client.')))
         self.assertNotIn(('privacy', 'candidates/0/submission_bio'), found(dev(c0_submission_bio='Ana Ruiz Soto handled a substantial portfolio.')))
 
     def test_a_co_led_mandate_is_never_written_as_led_alone(self):
@@ -117,7 +117,9 @@ class Audit(unittest.TestCase):
 
     def test_declared_and_unavailable_rankings(self):
         self.assertEqual(self.slot('Sin ranking declarado.', 'Bruno Lima'), ['ranking'])
-        self.assertEqual(self.slot('La consulta no encontró una coincidencia exacta.', 'Bruno Lima'), ['ranking'])
+        self.assertEqual(self.slot('La consulta no encontró una coincidencia exacta.', 'Bruno Lima'), ['log', 'ranking'])
+        self.assertEqual(self.slot('No figura en la tabla del directorio.', 'Bruno Lima'), ['ranking'])
+        self.assertEqual(self.slot('Esta unidad prioriza las decisiones vigentes.', 'Bruno Lima'), ['log', 'log'])
 
 
 def fake(log, c2='Our controversy work is broad.', bio='Ana Ruiz Soto leads tax controversy.'):
@@ -276,14 +278,15 @@ class ClosedPoints(unittest.TestCase):
         self.assertIn('Clients seek his direction is not supported.', [p for n, p in log if n == 'FinaleBio'][0]['correct_this'])
 
 
-class Neutralize(unittest.TestCase):
-    def test_a_contested_word_on_a_generic_object_is_removed_in_code(self):
-        c = {'quote_a': 'an arbitration filed at the ICC in Paris', 'quote_b': 'a treaty arbitration under investment agreements'}
-        self.assertEqual(fact_check.neutralize_contested('Advice within the framework of international investment law.', [c]),
-                         'Advice within the framework of international law.')
-        self.assertEqual(fact_check.neutralize_contested('The client pursued a treaty arbitration seated in Paris.', [c]),
-                         'The client pursued an arbitration.')
-        self.assertEqual(fact_check.neutralize_contested('A useful note on Norland public law.', [c]), 'A useful note on Norland public law.')
+class NothingIsNeutralized(unittest.TestCase):
+    def test_no_code_removes_a_supported_characterisation(self):
+        # v1.0.134 (norm): validate to enrich, never eliminate to approve.
+        self.assertFalse(hasattr(fact_check, 'neutralize_contested'))
+        from core import prose_rules
+        package = {'matters': [{'id': 'm1', 'value': '', 'contested_facts': [{'subject': 'outcome', 'quote_a': 'the claim was upheld', 'quote_b': 'the claim was dismissed', 'kind': 'incompatible'}]}], 'lawyers': []}
+        text = 'Delta Legal advised on a treaty arbitration within the framework of international investment law.'
+        polished, _ = prose_rules.polish_proposal(package, {'matters': [{'matter_id': 'm1', 'text': text}], 'candidates': []})
+        self.assertEqual(polished['matters'][0]['text'], text)
 
 
 class SameEntity(unittest.TestCase):

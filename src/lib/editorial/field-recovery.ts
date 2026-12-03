@@ -45,7 +45,7 @@ export const MAX_JUDGE_REPAIR_CYCLES=3;
 export function fieldRecoveryPlan(ledger:any[],defects:any[],fieldAttempts:Record<string,number>={}):{
   keys:string[];fields?:string[];strategy?:RepairStrategy;reason?:string
 } {
-  const concrete=defects.filter(d=>d.owner==='rankpilot' && d.severity==='critical'
+  const concrete=defects.filter(d=>d.owner==='rankpilot' && d.severity==='critical' && d.retryable!==false
     && d.field_path && d.artifact_quote && !String(d.message || '').startsWith('La aceptación editorial no está completa:'));
   if(!concrete.length)return {keys:[],reason:'no_supported_repair'};
   const keys=[...new Set<string>(concrete.map(obligationKey))].sort();

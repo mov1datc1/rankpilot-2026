@@ -86,7 +86,7 @@ export function buildExecutiveAuditDoc(firmName: string, practiceArea: string, a
   if (letterData) {
     const sections: (Paragraph | Table)[] = [sectionTitle('RANKPILOT — Strategic Audit Letter'), fieldLabel('Firm: ', firmName), fieldLabel('Practice: ', practiceArea), p('Confidential internal review. Ranking outcomes are determined by the directory.')];
     for (const [key, heading] of [['executive_assessment','1. Executive Verdict'],['portfolio','2. Recommended Portfolio'],['leadership','3. Individual Ranking Strategy'],['evidence_gaps','4. Key Exclusions / Reserves'],['next_steps','5. Actions Before Filing']]) {
-      sections.push(sectionTitle(heading), ...String(letterData[key] || 'No assessment available.').replace(/\bnot_found\b/g,'sin coincidencia exacta en la consulta').split(/\n+/).filter(Boolean).map(text=>{
+      sections.push(sectionTitle(heading), ...String(letterData[key] || 'No assessment available.').replace(/\bnot_found\b/g,'no figura en la tabla del directorio').split(/\n+/).filter(Boolean).map(text=>{
         const heading=/^\s*#{1,6}\s+/.test(text);
         return p(text.replace(/^\s*#{1,6}\s+/,''),heading?{bold:true}:{});
       }));

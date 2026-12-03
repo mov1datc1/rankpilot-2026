@@ -57,7 +57,7 @@ test('the case register enters the package every role reads, and only a new gene
 test('v1.0.127: a v1 register still renders but is read again before a new generation (material conflicts)',()=>{
   const d=data();
   d.case_register={...register,source_hash:reg.registerSourceHash(d)};
-  assert.equal(reg.CASE_REGISTER_VERSION,'case-register-v2');
+  assert.equal(reg.CASE_REGISTER_VERSION,'case-register-v3');
   assert.equal(reg.registerFresh(d),false);
   assert.equal(reg.applyRegister(d.matters,register)[0].leadPartner,'Ana Ruiz; Bruno Soto');
   const current={...register,version:reg.CASE_REGISTER_VERSION};
