@@ -43,7 +43,7 @@ class SpanishAuditAndCleanNames(unittest.TestCase):
         spanish=_current_position('No current individual ranking is verified in the supplied research.')
         self.assertTrue(spanish.startswith('sin ranking declarado'))
         # v1.0.127: «Not ranked» is the firm's declaration, stated as such.
-        self.assertTrue(_current_position('Not ranked').startswith('la firma lo declara sin ranking'))
+        self.assertEqual(_current_position('Not ranked'),'sin ranking, según declara la firma')
         kept='No se verificó una coincidencia exacta de persona y firma en la tabla consultada'
         self.assertEqual(_current_position(kept+'.'),kept)
         self.assertEqual(_current_position('Band 3'),'Band 3')

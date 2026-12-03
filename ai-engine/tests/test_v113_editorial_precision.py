@@ -46,7 +46,7 @@ class DeclaredIndividualRanking(unittest.TestCase):
         self.assertNotIn('sin ranking declarado', text)
 
     def test_declared_not_ranked(self):
-        self.assertIn('la firma lo declara sin ranking', _current_position('Not ranked (declared); no exact individual match was verified.'))
+        self.assertIn('sin ranking, según declara la firma', _current_position('Not ranked (declared); no exact individual match was verified.'))
 
     def test_previous_wordings_are_unchanged(self):
         self.assertIn('sin ranking declarado', _current_position('No verified current individual ranking supplied.'))

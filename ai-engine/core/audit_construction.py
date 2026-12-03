@@ -34,6 +34,8 @@ LINE = '— '
 WORD_LIMIT = 2600
 REVIEW_SECONDS, REPAIR_SECONDS, RECHECK_SECONDS = 75, 90, 60
 
+from core import norm as _norm
+
 TASK = '''Write the internal executive Audit in Spanish from the CURRENT shared
 decisions, the current Submission prose and the literal source anchors supplied.
 You do not receive the complete register: every anchor is an exact original
@@ -55,9 +57,11 @@ unmatched position is never "verified"; a supplied band or target is never
 case better than the strongest other selected mandate, using source-grounded
 qualitative criteria and no invented scores. Preserve the supplied target or
 explain a proposed change. Where actual retrieved peer commentary exists in
-ranking_verification, contrast concrete capabilities with this portfolio; a
-table-only or absent retrieval permits a precise scoped limitation, never an
-invented market comparison or forecast. Give one concrete contrast for EACH
+ranking_verification, contrast concrete capabilities with this portfolio and draw
+the competitive conclusion those contrasts support (where this practice is
+stronger, where a peer is, what that means for the objective). Never write that the
+comparison or the public information is limited, never describe a search, and
+never invent a market comparison or a forecast. Give one concrete contrast for EACH
 retrieved peer profile that has commentary (a capability its commentary names
 and what this portfolio shows or lacks on it); never say a retrieved commentary
 does not permit a comparison.
@@ -83,9 +87,12 @@ attributes that act to them by name. Team membership is not leadership or a pers
 Lead partner form heading identifies the responsible lawyer; write "líder del
 asunto" and never "socio" or "partner" unless partner status is confirmed in
 the supplied profile. additional has one slot per further matter leader: the
-documented matter leadership, the explicit internal decision not to nominate
-that person in this filing with its reason, and the one missing fact that would
-change it. Never invent a public profile or title for them.
+documented matter leadership; why this filing does not nominate that person,
+stated as its concrete reason in consulting language (the lawyer is not on this
+practice's roster, or the record gives no biography or track record in this
+practice); and the one fact that would change it. Each assessment is individual:
+never the same sentence for two people and never vocabulary of the tool ("esta
+unidad", "decisiones vigentes"). Never invent a public profile or title for them.
 evidence_gaps: comparisons has one required slot per client-visible reserve
 comparison: concrete sourced differences on BOTH sides (legal mechanism, scope
 or quantity with its concept, and ongoing/completed status), ending with the
@@ -101,7 +108,24 @@ Every slot states its own maximum word count, computed so the whole Audit stays
 within the executive limit: respect it strictly, prioritising decisive facts.
 next_actions: only genuine remaining actions with their Studio destination and
 what each answer would change; missing optional information never blocks
-delivery. Do not reproduce private contact details.'''
+delivery. Do not reproduce private contact details. Ask the firm only for what the
+firm alone holds, ordered by strategic impact, one question per root cause:
+- a matter whose activity in the research period is not dated: not a date only,
+  but what legal work was done in the period, which milestones were reached and
+  what the team contributed;
+- fact_sheet contested_facts and points_to_clarify: ONE question per matter that
+  names what to confirm (for a proceeding: its legal nature and basis, the
+  institution that administers it and its legal seat) and never proposes removing
+  what the firm wrote;
+- for each presented lawyer whose proofs are work of the team: that lawyer's
+  specific contribution to the named mandates;
+- for a matter whose narrative says little about the legal work: the legal
+  problem, the mechanism used and the result, so that it can be shown.
+Never ask the firm for what the tool must research (a lawyer's current ranking or
+its history, the categories a directory uses, the composition of the bands,
+competitors, a publicly documented career).'''
+# v1.0.134: the editorial owner's criteria for the Audit, the same paragraphs the judge reads.
+TASK = _norm.AUDIT + '\n' + TASK
 
 REVIEW_TASK = '''Review only these internal Audit units, written in Spanish, before
 document assembly. For EACH obligation judge whether the actual Audit passage
@@ -368,7 +392,8 @@ def letter_schema(plan):
     if plan['leaders']:
         people['additional'] = (_strict('AuditAdditionalLeaders', {key: _text(
             'Internal Spanish assessment of ' + item['name'] + f" (maximum {words['leader']} words): documented matter leadership as líder del "
-            'asunto, explicit decision not to nominate in this filing with its reason, and the missing fact that would change it.', 650)
+            'asunto, the concrete reason this filing does not nominate this person (not on this practice roster, or no biography or track record '
+            'in this practice in the record) and the fact that would change it. Individual wording; no vocabulary of the tool.', 650)
             for key, item in plan['leaders'].items()}), ...)
     gaps = {'other_reserves': (str, Field(max_length=500, description='One Spanish sentence on reserves without an individual comparison; empty string if none.')),
             'exclusions': (str, Field(max_length=2400, description='Every excluded matter, alone or in a named group, with its actual reason, in Spanish (maximum 240 words); empty string when nothing is excluded.'))}
@@ -471,7 +496,7 @@ def position_statement(package, verification):
         return {'kind': 'verified', 'status': status, 'text': str(verification.get('message') or '').strip()}
     text = (f'Posición declarada por la firma: {declared}.' if declared else 'La firma no declaró una posición actual.')
     from core.ranking_wording import firm_check
-    text += firm_check(status)
+    text += firm_check(status, declared)
     return {'kind': 'declared', 'status': status or 'not_checked', 'text': text}
 
 

@@ -28,11 +28,15 @@ from pydantic import BaseModel, Field
 from core.client_identity import GENERIC, NAME_END, clean_name, is_legal_form
 from core.role_evidence import identity
 
-VERSION = 'case-register-v2'
+VERSION = 'case-register-v3'
 # v1.0.127: v2 adds material_conflicts, so a case read as v1 is read again before
 # its next NEW generation. A v1 reading stays usable for a job already running
 # and for documents already saved; it simply carries no conflicts.
-READABLE = ('case-register-v1', VERSION)
+# v1.0.134 (norm, discrepancies of the source): v3 separates two incompatible versions of ONE
+# fact from statements about DIFFERENT facts that the record does not relate (the legal nature
+# of a proceeding and the institution that administers it). v2 called both a conflict and no
+# section could state either.
+READABLE = ('case-register-v1', 'case-register-v2', VERSION)
 
 # Answers that mean "no value". Typed by users in wizard fields ("na") or
 # written by firms in form cells; they are never a name or a contact.
@@ -117,10 +121,23 @@ class Person(BaseModel):
     quote: str = Field(description='The shortest literal excerpt of this matter record that names this person in this role.')
 
 
+# A reading made before v3 has no kind. The nature of a proceeding against its institution or
+# seat was the only such pair v2 was told to report; everything else it reported was one fact.
+_DIFFERENT_FACTS = re.compile(r'(?i)\b(?:forum|for[oa]|seat|sede|institution|instituci[oó]n|legal basis|basis|fundamento|nature|naturaleza|arbitra\w*)\b')
+
+
+def conflict_kind(conflict):
+    kind = (conflict or {}).get('kind')
+    if kind in ('incompatible', 'to_clarify'):
+        return kind
+    return 'to_clarify' if _DIFFERENT_FACTS.search(str((conflict or {}).get('subject') or '')) else 'incompatible'
+
+
 class Conflict(BaseModel):
     subject: str = Field(description='The fact the two passages disagree on, in two to four words: "arbitral forum", "legal basis", "outcome", "completion date", "lead lawyer".')
     quote_a: str = Field(description='The first literal passage, copied exactly from this matter record.')
-    quote_b: str = Field(description='The incompatible literal passage, copied exactly from this same matter record.')
+    quote_b: str = Field(description='The other literal passage, copied exactly from this same matter record.')
+    kind: Literal['incompatible', 'to_clarify'] = Field(description='incompatible: both passages speak of the SAME fact and cannot both be true (two different people as the one leader, two different outcomes, two different completion dates, two different amounts for one concept). to_clarify: the passages speak of DIFFERENT facts that the record does not relate to each other, so neither is wrong (the legal nature or legal basis of a proceeding in one, the institution that administers it or a place in the other; a seat and an institution).')
 
 
 class MatterFacts(BaseModel):
@@ -133,7 +150,7 @@ class MatterFacts(BaseModel):
     completion_quote: str = Field(description='Literal excerpt that states the status or date; empty when there is none.')
     public_use_restricted: bool = Field(description='True only when this record itself says the whole matter must not be disclosed or described publicly (for example "This matter is strictly confidential"). A confidential value, a confidential client or a "Confidential Matter" heading alone is NOT such a restriction.')
     restriction_quote: str = Field(description='The literal restriction sentence; empty when public_use_restricted is false.')
-    material_conflicts: List[Conflict] = Field(description='Compare every short form answer (cross_border_cell, completion_cell, other_information) with what the narrative says about the SAME fact. Report two versions of one material fact that the record itself never reconciles: the narrative calls a proceeding a treaty or investment arbitration and a form cell places it at an institution such as the ICC, two different forums, legal bases, outcomes or completion dates. Report it even when an expert could reconcile the two by inference: the firm confirms, the reader never infers. Complementary details, later updates and co-leads named in different places are NOT conflicts. Empty when there is none.')
+    material_conflicts: List[Conflict] = Field(description='Compare every short form answer (cross_border_cell, completion_cell, other_information) with what the narrative says. Report (kind incompatible) two versions of the SAME fact that cannot both be true and that the record never reconciles: two different outcomes, two different completion dates, a different person as the one leader. Report (kind to_clarify) statements about DIFFERENT facts that the record does not relate: the narrative gives the legal nature or basis of a proceeding (a treaty or investment arbitration) and a form cell gives the institution that administers it or a place. The nature of a proceeding, its legal basis, its institution and its seat are different facts and are never incompatible by themselves. Complementary details, later updates, and a leader the narrative names who also appears among several in the lead field are NOT reported. Empty when there is none.')
     cross_border_doubt: str = Field(description='Only when cross_border_cell answers No: the literal passage of the record that describes work involving another jurisdiction (international transfers of workers, foreign parent company instructions, foreign courts or authorities). Empty otherwise.')
 
 
@@ -156,7 +173,8 @@ one matters entry, and one lawyers entry for every lawyer listed. Copy names, ti
 quotes exactly as the texts write them; do not translate, complete or correct them. A form
 cell answered with a placeholder ("na", "n/a", "-") gives no name. Return only what the
 texts state; when a fact is not stated, leave it empty or 0. For each matter, check its short
-form answers against its narrative before returning material_conflicts.'''
+form answers against its narrative before returning material_conflicts, and decide for each
+whether the two passages speak of the same fact (incompatible) or of different facts (to_clarify).'''
 
 REGISTER_BASE = '''You read the structured fields of a law-firm directory submission and
 record who and what they name. You never write prose, judge quality or decide an editorial
@@ -429,7 +447,8 @@ def validate(reading, package):
         for conflict in item.get('material_conflicts') or []:
             a, b = (' '.join(str(conflict.get(k) or '').split()) for k in ('quote_a', 'quote_b'))
             if a and b and a != b and _literal(a, sources) and _literal(b, sources):
-                conflicts.append({'subject': ' '.join(str(conflict.get('subject') or '').split())[:60], 'quote_a': a, 'quote_b': b})
+                subject = ' '.join(str(conflict.get('subject') or '').split())[:60]
+                conflicts.append({'subject': subject, 'quote_a': a, 'quote_b': b, 'kind': conflict_kind({**conflict, 'subject': subject})})
             elif a or b:
                 rejected.append('conflict without two literal passages: ' + matter['id'][:8])
         if conflicts:
@@ -483,6 +502,9 @@ def apply(package):
         matter['public_use_restricted'] = bool(facts.get('public_use_restricted'))
         if facts.get('cross_border_doubt'):
             matter['cross_border_doubt'] = facts['cross_border_doubt']
-        if facts.get('material_conflicts'):
-            matter['contested_facts'] = list(facts['material_conflicts'])
+        conflicts = [{**c, 'kind': conflict_kind(c)} for c in facts.get('material_conflicts') or []]
+        if any(c['kind'] == 'incompatible' for c in conflicts):
+            matter['contested_facts'] = [c for c in conflicts if c['kind'] == 'incompatible']
+        if any(c['kind'] == 'to_clarify' for c in conflicts):
+            matter['points_to_clarify'] = [c for c in conflicts if c['kind'] == 'to_clarify']
     return package

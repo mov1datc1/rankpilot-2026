@@ -84,6 +84,14 @@ def additional_leaders(package, strategy):
             # The same roster person written without a second surname or forename.
             if any(set(key.split())<=set(person.split()) for person in roster): continue
             if not matter_names_person(name,matter): continue
+            # v1.0.134: the same leader written with and without a second surname in two matters
+            # was assessed twice, as two people. One entry, under the fuller name.
+            words=key.split()
+            same=next((k for k in result if k.split()[0]==words[0] and (set(words)<=set(k.split()) or set(k.split())<=set(words))),None)
+            if same is not None and same!=key and len(words)>len(same.split()):
+                result[key]={**result.pop(same),'name':name}
+            elif same is not None:
+                key=same
             item=result.setdefault(key,{'name':name,'matter_ids':[]})
             if matter['id'] not in item['matter_ids']: item['matter_ids'].append(matter['id'])
     return list(result.values())

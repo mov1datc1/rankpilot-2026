@@ -8,6 +8,8 @@ where a known answer exists.
 """
 import re
 
+from core import norm
+
 from core.role_evidence import identity
 
 VERSION = 'editorial-strategy-v2'
@@ -75,13 +77,10 @@ result may share the opening sentence with the problem it solved; an adverse,
 procedural or jurisdictional outcome is never the opening: state it after the work,
 with full transparency and in context.'''
 
-MATERIAL_CONFLICTS = '''MATERIAL CONFLICTS: when the sources give two incompatible versions of a
-material fact of a matter (fact_sheet contested_facts: its forum, legal basis, outcome,
-date or a role), the Submission states neither version: it describes the uncontested
-work, and the Audit names the conflict as pending confirmation by the firm. Never
-reconcile incompatible facts by inference, and never characterise the contested fact with
-a word of either version (for an arbitral forum: "an international arbitration", never a
-treaty, investment or institutional arbitration, nor its seat).'''
+# v1.0.134: the owner's rule on discrepancies of the source, stated once in core/norm.py. Until
+# v1.0.133 this paragraph ordered the opposite ("the Submission states neither version ...
+# 'an international arbitration', never a treaty, investment or institutional arbitration").
+MATERIAL_CONFLICTS = norm.DISCREPANCIES
 
 FORM_FIELDS = '''FORM FIELDS: a work highlight is a form with its own cells for the lead lawyer and
 the team (with their titles and committee roles), the cross-border answer and its
@@ -109,7 +108,9 @@ awaiting the court's ruling"). A generic clause ("leads an ongoing regulatory ma
 nothing. It names no client and no confidential figure, and it never re-tells the matter's
 procedure or team: B9 and C2 cite the mandate through this clause, and section D/E tells
 the matter. A lawyer who is only a team member gets a clause stating that participation
-("was part of the team that ..."), never a leadership role. Every mandate (core or reserve)
+AND the legal work that team did ("was part of the team that assessed the regulatory measures
+and their compatibility with constitutional law"), never a leadership role and never a bare
+membership. Every mandate (core or reserve)
 whose record names the lawyer, as lead or as team member, has its supporting_matters entry
 with the actual role and its clause, so that B9 cites each of their mandates through a
 clause.'''
@@ -134,10 +135,13 @@ their mandates: when C2 argues for a lawyer, cite their mandates through these c
 NARRATIVE_KEYS = ('source_excerpt', 'rawNotes', 'summary', 'notes', 'description', 'otherInfo',
                   'outcome', 'extraction_evidence', 'original_code_extraction', 'extraction_issues')
 
-SPEC ='\n'.join((SECTION_ROLES, ORIGINAL_STRATEGY, CANDIDACY, MATTER_SIGNIFICANCE, MATTER_OPENING, MATERIAL_CONFLICTS, FORM_FIELDS))
+METHOD = '\n'.join((SECTION_ROLES, ORIGINAL_STRATEGY, CANDIDACY, MATTER_SIGNIFICANCE, MATTER_OPENING, FORM_FIELDS))
+# Writers read the norm and then the method. The judge reads the whole norm in its own base
+# (review_graph.BASE), so REVIEW adds only the method.
+SPEC = norm.SUBMISSION + '\n' + METHOD
 
 REVIEW = ('EDITORIAL METHOD (shared by every writer; judge the output against it, and never '
-          'demand what it forbids, such as re-telling a matter inside B9 or a list of mandates in B10):\n' + SPEC)
+          'demand what it forbids, such as re-telling a matter inside B9 or a list of mandates in B10):\n' + METHOD)
 
 
 # ---- Candidacy: the firm's declaration is a fact of the case -----------------
@@ -293,8 +297,9 @@ def conflict_faults(package, matters):
             if used:
                 a, b = conflict.get('quote_a', ''), conflict.get('quote_b', '')
                 faults.append(f'{label}: the narrative states a contested {conflict.get("subject") or "fact"} '
-                              f'(“{a[:90]}” versus “{b[:90]}”; it uses: {", ".join(used[:5])}). State neither version: '
-                              'describe the uncontested work; the Audit asks the firm to confirm it.')
+                              f'(“{a[:90]}” versus “{b[:90]}”; it uses: {", ".join(used[:5])}). These are two incompatible '
+                              'versions of that one fact: state neither of them, keep every other supported fact and '
+                              'legal characterisation of the mandate, and the Audit asks the firm to confirm it.')
     return faults
 
 

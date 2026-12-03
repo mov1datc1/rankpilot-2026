@@ -16,15 +16,23 @@ def state(status):
 
 
 class StatusOfTheQuery(unittest.TestCase):
-    def test_unavailable_is_never_written_as_no_match(self):
+    def test_unavailable_is_never_written_as_absent_from_the_table(self):
         for value in ('Not ranked (declarado por la firma; no verificado)', 'Not ranked'):
             text = _current_position(value, 'unavailable')
-            self.assertTrue(text.startswith('la firma lo declara sin ranking'), text)
-            self.assertIn('no estuvo disponible', text)
-            self.assertNotIn('coincidencia exacta', text)
+            self.assertEqual(text, 'sin ranking, según declara la firma')
+            self.assertNotIn('no figura', text)
 
-    def test_not_found_keeps_the_no_match_sentence(self):
-        self.assertIn('no encontró una coincidencia exacta', _current_position('Not ranked', 'not_found'))
+    def test_not_found_states_the_position_and_never_the_search(self):
+        # v1.0.134 (norm): the Audit is not an execution log.
+        text = _current_position('Not ranked', 'not_found')
+        self.assertEqual(text, 'sin ranking: así lo declara la firma y no figura en la tabla del directorio para esta práctica')
+        for status in ('not_found', 'unavailable', None):
+            for value in ('Not ranked', 'Ranked', 'Band 2', ''):
+                self.assertNotRegex(_current_position(value, status), r'consulta|coincidencia|no confirma ni descarta')
+
+    def test_a_ranking_to_recover_is_pending_for_the_tool_never_for_the_firm(self):
+        self.assertEqual(_current_position('Ranked', 'unavailable'), 'la firma lo declara rankeado; su categoría vigente está pendiente de recuperar por Rankings Decoded')
+        self.assertIn('pendiente de recuperar por Rankings Decoded', _current_position('Band 2', 'not_found'))
 
     def test_declared_ranked_is_the_firms_declaration(self):
         text = _current_position('Ranked (declarado por la firma; no verificado para esta tabla)', 'unavailable')
@@ -38,7 +46,7 @@ class StatusOfTheQuery(unittest.TestCase):
         self.assertEqual(verification_status(state('unavailable'), 'Bruno Soto'), 'unavailable')
         heading = decision_heading({'name': 'Bruno Soto', 'recommendation': 'develop', 'current_ranking': 'Not ranked',
                                     'suggested_ranking': 'Category pending'}, state('unavailable'))
-        self.assertIn('la firma lo declara sin ranking; la verificación oficial no estuvo disponible', heading)
+        self.assertIn('Situación actual: sin ranking, según declara la firma.', heading)
 
 
 class HeadshipInTheB9(unittest.TestCase):

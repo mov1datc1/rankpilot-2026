@@ -53,9 +53,14 @@ decision gives a different category or does not present the lawyer, the Audit's
 assessment of that person states what the firm asked for and why the decision differs.
 A lawyer's declared_ranking is the firm's own statement of that lawyer's present
 position: a lawyer declared ranked is never treated or proposed as unranked or for an
-entry band. A client entry's contested_facts are two incompatible versions of one
-material fact: no Submission section states either version, and the Audit asks the firm
-to confirm it.
+entry band. A client entry's contested_facts are two incompatible versions of ONE fact
+(the same role, outcome or date): no Submission section states either version of that one
+fact, every other supported fact of the mandate stays, and the Audit asks the firm to
+confirm it. Its points_to_clarify are statements about DIFFERENT facts that the record does
+not relate to each other (the legal nature or basis of a proceeding in the narrative, the
+institution or a place in a form cell): each one stays where the source puts it, none is
+removed or replaced by a generic expression, no sentence joins them into a single statement
+the source never makes, and the Audit asks the firm once to confirm how they relate.
 fact_sheet adds no fact about the legal work and never replaces the sources for the
 substance of a mandate.''')
 REVIEW_RULE = RULE + (''' When reviewing, a statement about one of these facts that
@@ -217,11 +222,12 @@ def build(package, strategy=None, development=None, person=None):
     label = {m.get('id'): ' '.join(str(m.get('client_name') or m.get('client') or m.get('name') or m.get('id')).split()).strip(' |') for m in matters}
     clients = [{'matter_id': m.get('id'), 'client': label[m.get('id')], 'publication': publication(m),
                 **({'other_names': m['client_other_names']} if m.get('client_other_names') else {}),
-                **({'value': 'the amount of the matter value is confidential: never state that amount, not even as a range, and never describe its size in words (for example "substantial", "significant", "multi-million") in B9, B10 or C2. Results, percentages and the other documented facts of the mandate are not restricted by this'} if re.match(r'\s*confiden', str(m.get('value') or ''), re.I) else {}),
+                **({'value': 'the amount of the matter value is confidential: never state that amount, its range or its order of magnitude in B9, B10 or C2; a qualitative characterisation the source supports (substantial, significant, high-value) is permitted. Results, percentages and the other documented facts of the mandate are not restricted by this'} if re.match(r'\s*confiden', str(m.get('value') or ''), re.I) else {}),
                 **({'public_use': 'restricted by the source ("' + str(((package.get('case_register') or {}).get('matters') or {}).get(m.get('id'), {}).get('restriction_quote') or 'strictly confidential') + '"): this mandate is never described in B9, B10 or C2, not even anonymously; it stays in section E and in the Audit'} if m.get('public_use_restricted') else {}),
                 **({'research_period': 'closed before the confirmed research period: it is not part of the portfolio of this cycle'} if m.get('in_research_period') is False else {}),
                 **({'cross_border_question': 'the form answers that this matter is not cross-border, but the record says: "' + m['cross_border_doubt'] + '". The Audit asks the firm to confirm; the Submission keeps the form answer and never narrates the discrepancy'} if m.get('cross_border_doubt') else {}),
                 **({'contested_facts': [{'subject': c.get('subject'), 'version_a': c.get('quote_a'), 'version_b': c.get('quote_b')} for c in m['contested_facts']]} if m.get('contested_facts') else {}),
+                **({'points_to_clarify': [{'subject': c.get('subject'), 'passage_a': c.get('quote_a'), 'passage_b': c.get('quote_b')} for c in m['points_to_clarify']]} if m.get('points_to_clarify') else {}),
                 **({'selection': dispositions[m.get('id')]} if dispositions.get(m.get('id')) else {})} for m in matters]
     head_names = [str(h.get('name')).strip() for h in ((package.get('filing_details') or {}).get('heads') or package.get('departmentHeads') or [])
                   if isinstance(h, dict) and identity(h.get('name'))]

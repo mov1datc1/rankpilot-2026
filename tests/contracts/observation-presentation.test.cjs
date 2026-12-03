@@ -15,7 +15,7 @@ test('spelling variants remain informational and preserve arbitrary names withou
 test('confidentiality and failed ranking lookup say what users should do without inventing permissions or ranking',()=>{
  const p=observationPresentation({message:'Los asuntos sin permiso confirmado se entregan únicamente como confidenciales; su publicación sigue pendiente.'});
  assert.match(p.action,/no necesitas cambiar nada/);assert.match(p.action,/confirma primero el permiso/);assert.equal(p.destination,'wizard');
- const rank=observationPresentation({message:'No se encontró una coincidencia exacta de la firma en la tabla consultada.'});assert.match(rank.explanation,/no significa/);assert.equal(rank.destination,'ranking');
+ const rank=observationPresentation({message:'No se encontró una coincidencia exacta de la firma en la tabla consultada.'});assert.match(rank.explanation,/no descarta reconocimiento/);assert.match(rank.action,/corresponde a Rankings Decoded/);assert.doesNotMatch(rank.action,/comprueba la firma/);assert.equal(rank.destination,'ranking');
 });
 test('unknown model messages are retained by caller but never used verbatim as the headline',()=>{
  const p=observationPresentation({message:'INTERNAL_BINDING_XYZ / candidates/8 / invalid schema'});

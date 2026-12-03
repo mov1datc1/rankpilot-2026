@@ -9,7 +9,7 @@ executive_assessment: filing recommendation, objective versus verified position,
 main strength/limitation and comparative hero rationale. Where actual retrieved
 peer commentary exists, contrast concrete capabilities with the source-backed
 portfolio; table-only or absent research permits a scoped limitation, not invented
-market calibration or ranking forecasts. Suggested budget 220 words, plus about 60
+market calibration or ranking forecasts; never write that the comparison is limited and never describe a search. Suggested budget 220 words, plus about 60
 words for each retrieved peer profile with commentary (one concrete contrast each).
 portfolio: EXACTLY the complete ordered core, hero first, one concise source-backed
 contribution per matter. Suggested budget 420 words; preserve numbers WITH their
@@ -45,11 +45,12 @@ or introduce a strategy the Submission does not execute. Preserve documented
 source uncertainty instead of inventing a result, category, title or permission.'''
 # v1.0.127 (Public Law review): candidacy advice and contested facts in the Audit.
 from core import editorial_strategy as _strategy
-WRITING_TASK += '\n' + _strategy.CANDIDACY + '\n' + _strategy.MATERIAL_CONFLICTS + '''
+from core import norm as _norm
+WRITING_TASK = _norm.AUDIT + '\n' + WRITING_TASK + '\n' + _strategy.CANDIDACY + '''
 For each lawyer the Audit is consulting advice, not a verdict on sufficiency: for a
 candidacy that is under_documented, name the specific information to obtain and how it
 would build the candidacy; for development_potential, what would develop it; inviable
-only with its reason. Every contested fact is listed as pending confirmation by the firm.'''
+only with its reason. Every contested fact and every point to clarify is asked of the firm once.'''
 
 
 def active(state):
@@ -85,7 +86,7 @@ def letter_contract(state, base):
     return create_model('SharedDecisionAudit',__base__=base,leadership=(leadership,...))
 
 
-from core.ranking_wording import VERIFIED, _CHECK, _BAND, check as _check, current_position as _current_position, declared as _declared, verification_status
+from core.ranking_wording import VERIFIED, _CHECK, _BAND, check as _check, current_position as _current_position, declared as _declared, verification_status, observed_band as _observed_band
 
 
 def _category(value):
@@ -102,8 +103,13 @@ def decision_heading(candidate,state=None):
     needed=''
     if candidate.get('candidacy_state') in ('under_documented','development_potential') and str(candidate.get('recommended_action') or '').strip():
         needed=('. Información a conseguir: ' if candidate.get('candidacy_state')=='under_documented' else '. Para desarrollarla: ')+str(candidate['recommended_action']).strip().rstrip('.')
+    # v1.0.134 (norm: the current ranking is the starting point): a position the research
+    # verified is stated with its category, not as the firm's bare "Ranked".
+    observed=_observed_band(state,candidate.get('name'))
+    position=(observed+', en la tabla vigente del directorio') if observed else _current_position(
+        _declared((state or {}).get('package'),candidate.get('name')) or candidate.get('current_ranking'),verification_status(state,candidate.get('name')))
     return (candidate['name']+' — Decisión: '+label+needed+
-            '. Situación actual: '+_current_position(_declared((state or {}).get('package'),candidate.get('name')) or candidate.get('current_ranking'),verification_status(state,candidate.get('name')))+
+            '. Situación actual: '+position+
             '. Categoría propuesta: '+_category(candidate.get('suggested_ranking'))+'.')
 
 
@@ -114,7 +120,10 @@ def project_letter(state, letter):
         argument=letter['leadership'][f'L{i+1:02d}'].strip()
         detail=decision_heading(c,state)+' '+argument
         if c.get('suggested_ranking')=='Category pending':
-            detail+=' Criterio pendiente: '+c['category_missing_criterion']+' Acción: '+c['recommended_action']
+            # v1.0.134: the heading already prints the action for a candidacy to document or to
+            # develop; printing it again doubled the paragraph.
+            repeated=c.get('candidacy_state') in ('under_documented','development_potential') and str(c.get('recommended_action') or '').strip()
+            detail+=' Criterio pendiente: '+c['category_missing_criterion']+('' if repeated else ' Acción: '+c['recommended_action'])
         paragraphs.append(detail)
     register={m.get('id'):m for m in (state.get('package') or {}).get('matters',[])}
     leaders=[]

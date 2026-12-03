@@ -248,7 +248,9 @@ export function targetedRepair(data:any):{tasks:string[];letter:boolean}|null {
       ((d.code==='UNSUPPORTED_CLAIM' && d.source_quote && d.field_path) || (d.code==='EDITORIAL_STYLE' && d.field_path) || containedConflict(d))));
   if(!defects.length) return null;
   if(data.editorial_development) {
-    const generated=defects.filter((d:any)=>d.owner==='rankpilot' &&
+    // v1.0.134 (norm, four dimensions): a finding that needs research, a new assessment or the
+    // firm is never sent to rewriting; rewriting cannot resolve it (retryable===false).
+    const generated=defects.filter((d:any)=>d.owner==='rankpilot' && d.retryable!==false &&
       (['EDITORIAL_OMISSION','UNSUPPORTED_CLAIM','EDITORIAL_STYLE','SELECTION_MISMATCH','PUBLICATION_PERMISSION'].includes(d.code) || containedConflict(d)));
     const concrete=generated.filter((d:any)=>!String(d.message || '').startsWith('La aceptación editorial no está completa:'));
     const targets=concrete.length?concrete:generated;
@@ -257,7 +259,7 @@ export function targetedRepair(data:any):{tasks:string[];letter:boolean}|null {
   }
   const ids=new Set<string>();let letter=false;let b10=false;
   for(const defect of defects) {
-    if(defect.code!=='UNSUPPORTED_CLAIM' || defect.owner!=='rankpilot' || !defect.source_quote || !defect.artifact_quote || defect.source_quote===defect.artifact_quote) continue;
+    if(defect.code!=='UNSUPPORTED_CLAIM' || defect.owner!=='rankpilot' || defect.retryable===false || !defect.source_quote || !defect.artifact_quote || defect.source_quote===defect.artifact_quote) continue;
     const matter=(data.matters || []).find((m:any)=>m.id===defect.matter_id);
     const source=matter ? [matter.rawNotes,matter.source_excerpt,matter.value].filter(Boolean).join(' '):String(data.confirmed_source_b10 ?? data.original_b10 ?? '');
     if(!source.includes(defect.source_quote)) continue;

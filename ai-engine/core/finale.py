@@ -40,8 +40,9 @@ BRIEF = '''You write one section of a legal-directory submission (Chambers / Leg
 English, in the firm's voice. The case is already decided and its other sections are
 written: never change a decision, a category or a fact. Use only facts in the supplied
 input. Confidential clients and their figures are already withheld from the input
-("a confidential client", "[withheld]"): keep them that way, and never give a size to a
-withheld amount ("substantial", "multi-million"). A confidential client must not become
+("a confidential client", "[withheld]"): keep them that way. A withheld amount is never
+printed, nor its range; where the input says a mandate is large, a qualitative word for it
+("substantial", "significant", "high-value") is permitted. A confidential client must not become
 identifiable through a named brand, counterparty, programme or transaction detail:
 describe it by its kind ("an international organisation", "a consumer-goods group").'''
 
@@ -83,11 +84,16 @@ of the individual case in argument (internal) and the proof ids you used.'''
 TEAM_TASK = BRIEF + '''
 
 Write the B9 profile of each listed lawyer the firm does NOT present for individual
-recognition this year. Each profile is short and factual: current role, the kind of
-work they do in this practice, credentials, and at most two participations stated in
-one sentence ("was part of the teams that ..."). No argument for recognition, no
-category, no request, no superlatives. About {low} to {high} words each; shorter when
-the profile is thin. Return one entry per listed name.'''
+recognition this year. Each profile is factual and never generic: current role, the experience this practice gives
+them, credentials, and their participations with the legal work those teams did, taken from
+team_work ("his experience includes participation in international arbitration mandates
+involving regulatory and constitutional law; he formed part of the team that assessed the
+regulatory measures, examined their compatibility with constitutional law and supported the
+arguments on State responsibility"). Experience stated from an accredited participation is
+permitted; a leadership role, a personal execution of an act or a whole career drawn from one
+matter is not. No argument for recognition, no category, no request, no superlatives. About
+{low} to {high} words each; shorter only when the sources say little about the work. Return
+one entry per listed name.'''
 
 C2_TASK = BRIEF + '''
 

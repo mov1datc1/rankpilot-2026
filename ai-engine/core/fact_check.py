@@ -81,8 +81,6 @@ def _finding(family, path, fault):
 
 # ---- Submission checks (English) --------------------------------------------------------------
 
-SIZE = re.compile(r"\b(?:substantial|significant|sizeable|considerable|large|major|multi-?million|high-value|very large)\s+(?:[\w-]+\s+){0,2}?"
-                  r"(?:exposure|assessment|amount|claim|liabilit\w*|sum|value|contingenc\w*|debt|portfolio|transaction)\b", re.I)
 LEAD_ALONE_VERB = re.compile(r"(?<![\w-])(?:leads|led|leading|heads|headed)\b(?![\s-]+(?:by|with|alongside|together|jointly))", re.I)
 CO_LEAD = re.compile(r"\bco-?lead\w*|\bjointly\b|\btogether with\b|\balongside\b|\bwith\s+[A-Z][\w'’-]+\s+[A-Z]", re.I)
 # The person made the author of the team's work: a participle hung on the lead role, or the act with the person as subject.
@@ -142,24 +140,14 @@ def findings(package, strategy, development, skip_b9_c2=False):
         for name in names:
             if re.search(r'(?<!\w)' + re.escape(name) + r'(?!\w)', text):
                 out.append(_finding('privacy', path, f'Names the confidential client "{name}". Write "a confidential client" (described by its kind) and keep the legal work.'))
-    # 1b. Privacy: a size given to a confidential amount.
-    confidential_value = {m.get('id') for m in package.get('matters', []) if re.match(r'\s*confiden', str(m.get('value') or ''), re.I)}
-    if confidential_value:
-        for path, text in fields.items():
-            if path.startswith('matters/') and _matter_of_field(development, path) not in confidential_value:
-                continue
-            if path.startswith('candidates/'):
-                c = candidates[int(path.split('/')[1])]
-                ids = {s.get('matter_id') for s in c.get('supporting_matters') or []} | {p.get('matter_id') for p in c.get('finale_proofs') or []}
-                if not ids & confidential_value:
-                    continue
-            for m in SIZE.finditer(text):
-                out.append(_finding('privacy', path, f'Gives a size to a confidential amount ("{m.group(0)}"). A confidential amount gets no size at all: name the kind of claim or assessment only.'))
+    # (v1.0.134, norm, confidentiality: until v1.0.133 a check here rejected "substantial" or
+    # "significant" for a confidential amount. The owner's rule is the opposite: a qualitative
+    # characterisation the source supports is how a confidential figure keeps its value.)
     # 1c. Privacy: figures of a confidential mandate (existing postcondition).
     from core.public_privacy import public_privacy_findings
     for f in public_privacy_findings(package, strategy, development):
         if f['path'] in fields:
-            out.append(_finding('privacy', f['path'], 'Prints figures of confidential mandate ' + str(f['matter_id'])[:8] + ': state the scale qualitatively and give no size to a confidential amount.'))
+            out.append(_finding('privacy', f['path'], 'Prints figures of confidential mandate ' + str(f['matter_id'])[:8] + ': keep the figures out of public prose and state the scale qualitatively ("substantial", "a multi-jurisdictional mandate").'))
 
     # 2. Actor: lead verbs against the lead roles; the team's acts never become the person's.
     for path, text in fields.items():
@@ -220,7 +208,7 @@ def findings(package, strategy, development, skip_b9_c2=False):
         for conflict in matter.get('contested_facts') or []:
             hits = contested_terms(conflict, draft.get('text', ''))
             if hits:
-                out.append(_finding('conflict', f'matters/{i}/text', 'States a contested fact ("' + '", "'.join(hits[:3]) + '") whose two versions the source never reconciles: describe the proceeding neutrally and state neither version.'))
+                out.append(_finding('conflict', f'matters/{i}/text', 'States a contested fact ("' + '", "'.join(hits[:3]) + '") which the source gives in two incompatible versions: state neither version of that one fact and keep every other supported fact and legal characterisation of the mandate.'))
     return _unique(out)
 
 
@@ -252,25 +240,10 @@ def contested_terms(conflict, text):
 
 _contested_hits = contested_terms
 
-GENERIC_OBJECT = r'(?:law|arbitration|arbitral|proceedings?|claims?|dispute|tribunal|framework|agreements?|standards?|protection)'
-
-
-def neutralize_contested(text, conflicts):
-    """The known answer in code (v1.0.131 probe: the writer was told the exact word and wrote
-    "international investment law" again). A word of either version that only qualifies a
-    generic object is removed ("international investment law" -> "international law",
-    "treaty arbitration" -> "arbitration"); a place or institution after "at/before/in" is
-    removed with its preposition. Anything else stays for the fact check."""
-    out = str(text or '')
-    for conflict in conflicts or []:
-        for word in contested_terms(conflict, out):
-            w = re.escape(word)
-            out = re.sub(r'(?i)\b' + w + r'(?:\s*-\s*|\s+)(?=' + GENERIC_OBJECT + r'\b)', '', out)
-            out = re.sub(r'(?i)\s*,?\s*(?:seated|held|filed|filled|administered|registered)\s+(?:at|before|in)\s+(?:the\s+)?' + w + r'\b', '', out)
-            out = re.sub(r'(?i)\s+(?:at|before|in)\s+(?:the\s+)?' + w + r'\b', '', out)
-    if out != str(text or ''):  # "a treaty arbitration" -> "an arbitration"; only where a word was removed
-        out = re.sub(r'\b([Aa])\s+(?=(?:arbitration|arbitral|international|agreements?|award|appeal|enforcement)\b)', lambda m: m.group(1) + 'n ', out)
-    return re.sub(r'[ \t]{2,}', ' ', out)
+# (v1.0.134: neutralize_contested, which deleted from a narrative every word of either version
+# of a discrepancy, is retired. It turned "treaty arbitration ... international investment
+# law" into "arbitration ... international law": supported information removed so that a text
+# would pass, which the norm forbids.)
 
 
 # A form cell that lists jurisdictions ("Yes – Norland, Sudria, Westmark, Eastvale")
@@ -347,7 +320,10 @@ EXECUTION_ES = re.compile(r"\b(?:condu(?:jo|ce|cía|cir)|dirig(?:ió|e|ía|ir)|p
                           r"impugn(?:ó|a)|defendi(?:ó)?|defiende|promovi(?:ó)?|promueve|litig(?:ó|a)|tramit(?:ó|a)|plante(?:ó|a))\s+(?:personalmente\s+)?"
                           r"(?:el|la|los|las|un|una|dos|tres)\s+(?:\w+\s+){0,2}?(?:amparo|amparos|defensa|impugnaci\w+|estrategia|argument\w*|plan|recurso|recursos|demanda|acci\w+|respuesta|escrito|an[aá]lisis|prueba|nulidad|v[ií]a)\b", re.I)
 UNDECLARED_ES = re.compile(r'\bsin ranking declarado\b|\bno declar[oó] (?:un |una )?(?:ranking|posici[oó]n)\b', re.I)
-NOT_FOUND_ES = re.compile(r'\bno encontr[oó] (?:una )?coincidencia\b|\bsin coincidencia exacta\b', re.I)
+NOT_FOUND_ES = re.compile(r'\bno encontr[oó] (?:una )?coincidencia\b|\bsin coincidencia exacta\b|\bno figura en la tabla\b', re.I)
+# v1.0.134 (norm: the Audit is not an execution log): the mechanics of a search and the tool's
+# internal vocabulary never reach the Audit.
+LOG_ES = re.compile(r'\bconsulta acotada\b|\bcoincidencia exacta\b|\bno (?:la |lo )?confirma ni (?:la |lo )?descarta\b|\besta unidad\b|\bdecisiones vigentes\b', re.I)
 
 
 def audit_findings(package, development, texts):
@@ -355,6 +331,9 @@ def audit_findings(package, development, texts):
     out = []
     register = {m.get('id'): m for m in package.get('matters', [])}
     status = {identity(i.get('lawyer_name')): str(i.get('status') or '') for i in ((package.get('ranking_verification') or {}).get('individuals') or []) if isinstance(i, dict)}
+    for path, text, _ in texts:
+        for m in LOG_ES.finditer(str(text or '')):
+            out.append(_finding('log', path, f'Describe la mecánica de una búsqueda o usa vocabulario interno de la herramienta («{m.group(0)}»). El Audit presenta la conclusión y, si algo falta por investigar, dice que está pendiente para Rankings Decoded; nunca relata la consulta.'))
     for path, text, subject in texts:
         if not subject or not str(text or '').strip():
             continue
@@ -380,7 +359,7 @@ def audit_findings(package, development, texts):
         if declared and UNDECLARED_ES.search(str(text)):
             out.append(_finding('ranking', path, f'Dice que {subject} no tiene ranking declarado, pero la firma declara «{declared}». Escribe que es una declaración de la firma no verificada en la tabla oficial.'))
         if status.get(key) and status[key] != 'not_found' and NOT_FOUND_ES.search(str(text)):
-            out.append(_finding('ranking', path, f'Dice que la consulta no encontró coincidencia para {subject}, pero su estado es «{status[key]}». Escribe que la verificación oficial no estuvo disponible.'))
+            out.append(_finding('ranking', path, f'Dice que {subject} no figura en la tabla, pero su estado es «{status[key]}». Escribe la posición que declara la firma y que su categoría vigente está pendiente de recuperar por Rankings Decoded.'))
     # The firm's own request for a lawyer (fact_sheet.firm_request): when the decision gives
     # another category, the Audit states what the firm asked for and why it differs.
     from core.fact_sheet import firm_requests, _CATEGORY
