@@ -25,7 +25,11 @@ class ConfidentialValueHasOneRule(unittest.TestCase):
 
 
 class AuditHasRoomForThePeerContrasts(unittest.TestCase):
-    STATE = {'package': {}, 'ranking_verification': {'profile_research': {'profiles': [
+    # v1.0.136: each direct competitor has its own required slot in the competitive position;
+    # the verdict no longer grows with them and the whole Audit still does.
+    STATE = {'package': {}, 'ranking_verification': {'market_context': {'competitors': [
+        {'name': 'Firm One', 'band': 'Band 3', 'comparison': 'entry band'}, {'name': 'Firm Two', 'band': 'Band 2', 'comparison': 'band above'}]},
+        'profile_research': {'profiles': [
         {'subject': {'kind': 'competitor', 'name': 'Firm One'}, 'status': 'retrieved', 'commentary': 'Known for audits.'},
         {'subject': {'kind': 'competitor', 'name': 'Firm Two'}, 'status': 'retrieved', 'commentary': 'Known for M&A tax.'},
         {'subject': {'kind': 'competitor', 'name': 'Firm Three'}, 'status': 'retrieved', 'commentary': ''},
@@ -34,13 +38,16 @@ class AuditHasRoomForThePeerContrasts(unittest.TestCase):
     def test_peers_with_commentary_raise_the_budget_and_the_cap(self):
         self.assertEqual(ac.peer_profiles(self.STATE), ['Firm One', 'Firm Two'])
         plan = {'peers': ac.peer_profiles(self.STATE)}
-        self.assertEqual(ac.executive_words(plan), 340)
-        self.assertEqual(ac.executive_chars(plan), 3900)
+        self.assertEqual(ac.executive_words(plan), 220)
+        slots = ac.contract.contrast_slots(self.STATE)
+        self.assertEqual([(s['name'], s['band'], s['comparison']) for s in slots.values()],
+                         [('Firm One', 'Band 3', 'banda de entrada'), ('Firm Two', 'Band 2', 'banda inmediatamente superior')])
         self.assertEqual(ac.word_limit(self.STATE), ac.WORD_LIMIT + 120)
         self.assertEqual(ac.word_limit({'package': {}}), ac.WORD_LIMIT)
 
     def test_writers_are_told_about_the_peer_allowance(self):
-        self.assertIn('plus about 60 words for each profile in\npeer_profiles', ac.TASK)
+        self.assertIn('one required slot per direct competitor', ac.TASK)
+        self.assertIn('Never\nreproduce a profile without drawing the contrast', ac.TASK)
         self.assertIn('plus about 60\nwords for each retrieved peer profile', audit_decisions.WRITING_TASK)
 
 

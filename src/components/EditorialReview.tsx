@@ -5,6 +5,7 @@ import {groupFindings,groupBySection,correctableByRankPilot} from '@/lib/audit/f
 import {getDeliveryState} from '@/lib/audit/delivery-state';
 import { reviewIssues, reviewIsStale, isStoppedSelection, type ReviewDestination } from '@/lib/audit/review-actions';
 import { Sparkles } from 'lucide-react';
+import { AUDIT_SECTIONS } from '@/lib/audit/letter-sections';
 
 export function ReviewPanel({data,errors,warnings,approved,onResolve,busy=false,job,onRefresh,connectionError=false,onRepair}:{data:any;errors:string[];warnings:string[];approved:boolean;busy?:boolean;job?:any;onRefresh?:()=>void;connectionError?:boolean;onRepair?:()=>void;onResolve:(destination:ReviewDestination,message:string)=>void}) {
   const delivery=getDeliveryState(data,data?.matters || [],true);
@@ -176,7 +177,10 @@ export function ReviewPanel({data,errors,warnings,approved,onResolve,busy=false,
 }
 
 export function ReadableAudit({letter,label,actions}:{letter:any;label:string;actions?:React.ReactNode}) {
-  const sections=[['executive_assessment','Evaluación ejecutiva','Lectura inicial'],['next_steps','Próximos pasos','Recomendaciones antes de presentar'],['evidence_gaps','Exclusiones y reservas','Comparación con los asuntos seleccionados'],['portfolio','Portafolio seleccionado','Asunto insignia, selección y reservas'],['leadership','Liderazgo y atribución','Evaluación de cada abogado']];
+  // v1.0.136: the sections come from the single definition; the verdict and the questions open first.
+  const present=AUDIT_SECTIONS.filter(section=>section.required || String(letter?.[section.key] || '').trim());
+  const first=['executive_assessment','next_steps'];
+  const sections=[...first.map(key=>present.find(section=>section.key===key)!),...present.filter(section=>!first.includes(section.key))].filter(Boolean).map(section=>[section.key,section.title,section.subtitle]);
   return <article style={{background:'#fff',padding:'clamp(16px, 3vw, 32px)',borderRadius:14,border:'1px solid #E2E8F0',color:'#0F172A',overflowWrap:'anywhere'}}>
     <p style={{fontSize:12,fontWeight:700,color:'#4338CA',margin:0}}>STRATEGIC AUDIT · {label}</p>
     <h2 style={{fontSize:26,margin:'8px 0'}}>Tu estrategia, por partes</h2>

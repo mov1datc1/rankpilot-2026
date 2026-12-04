@@ -3,7 +3,7 @@ import {
   AlignmentType, BorderStyle, WidthType, ShadingType, VerticalAlign, TableLayoutType
 } from 'docx';
 import { curateMatters } from '@/lib/docx/matter-curator';
-import { normalizeLetterSections } from '@/lib/audit/letter-sections';
+import { normalizeLetterSections, AUDIT_SECTIONS } from '@/lib/audit/letter-sections';
 import { resolveCountryJurisdiction } from './submission-builder';
 import { integrityChecks } from '@/lib/audit/integrity-checks';
 
@@ -85,7 +85,11 @@ export function buildExecutiveAuditDoc(firmName: string, practiceArea: string, a
   const letterData = normalizeLetterSections(data.editorial_review?.letter);
   if (letterData) {
     const sections: (Paragraph | Table)[] = [sectionTitle('RANKPILOT — Strategic Audit Letter'), fieldLabel('Firm: ', firmName), fieldLabel('Practice: ', practiceArea), p('Confidential internal review. Ranking outcomes are determined by the directory.')];
-    for (const [key, heading] of [['executive_assessment','1. Executive Verdict'],['portfolio','2. Recommended Portfolio'],['leadership','3. Individual Ranking Strategy'],['evidence_gaps','4. Key Exclusions / Reserves'],['next_steps','5. Actions Before Filing']]) {
+    // v1.0.136: one definition of the sections. An Audit written before the consulting
+    // contract has no competitive position, gap analysis or roadmap: they are not printed.
+    const printed = AUDIT_SECTIONS.filter(section => section.required || String(letterData[section.key] || '').trim());
+    for (const [index, section] of printed.entries()) {
+      const key = section.key, heading = `${index + 1}. ${section.heading}`;
       sections.push(sectionTitle(heading), ...String(letterData[key] || 'No assessment available.').replace(/\bnot_found\b/g,'no figura en la tabla del directorio').split(/\n+/).filter(Boolean).map(text=>{
         const heading=/^\s*#{1,6}\s+/.test(text);
         return p(text.replace(/^\s*#{1,6}\s+/,''),heading?{bold:true}:{});
@@ -97,7 +101,7 @@ export function buildExecutiveAuditDoc(firmName: string, practiceArea: string, a
     // v1.0.105: source-integrity questions for the user (not diagnostics) are
     // listed after them, only when detected; they never change a value.
     const checks = integrityChecks(data, Array.isArray(data.matters) ? data.matters : (submission.matters || []));
-    if (checks.length) sections.push(sectionTitle('6. Verificaciones antes de presentar'),
+    if (checks.length) sections.push(sectionTitle(`${printed.length + 1}. Verificaciones antes de presentar`),
       p('Controles automáticos sobre los datos fuente. No bloquean la entrega; confirma cada punto antes de presentar.'),
       ...checks.map(text => p(text)));
     return new Document({title: `RankPilot Strategic Audit - ${firmName}`,creator:'RankPilot',sections:[{children:sections}]});

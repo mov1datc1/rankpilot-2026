@@ -91,7 +91,8 @@ from core.ranking_wording import VERIFIED, _CHECK, _BAND, check as _check, curre
 
 def _category(value):
     value=str(value or '').strip()
-    return 'categoría pendiente' if not value or value.casefold()=='category pending' else value
+    # v1.0.136: "categoría pendiente" read as a category; it is the decision not to propose one yet.
+    return 'ninguna en este ciclo' if not value or value.casefold()=='category pending' else value
 
 
 def decision_heading(candidate,state=None):

@@ -4,6 +4,7 @@ Valid checks, acceptance decisions and verdict fields cannot be emitted by this
 request. The merged diagnostic must still pass the complete original schema and
 all downstream source/Word gates. Unknown or incomplete responses do not enter.
 """
+from core import audit_contract
 import copy
 import json
 from typing import get_args, get_origin
@@ -78,7 +79,7 @@ def scoped_diagnostic_context(payload, targets):
         current = target['current'] or {}; root = target['root']; key = target['key']
         if root == 'case_checks' and key in obligations:
             obligation = copy.deepcopy(obligations[key]); path = obligation['field']
-            output = payload.get('letter', {}).get(path) if path in ('leadership', 'evidence_gaps', 'executive_assessment') else development
+            output = audit_contract.field_text(payload.get('letter', {}), path) if path in audit_contract.REVIEWED else development
             if isinstance(output, dict):
                 try:
                     for part in path.split('/'):

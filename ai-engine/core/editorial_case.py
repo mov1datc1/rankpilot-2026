@@ -5,6 +5,7 @@ bios from matter headings. Scope and source evidence stay authoritative.
 """
 import re
 import unicodedata
+from core import audit_contract as audit_sections
 from enum import Enum
 from hashlib import sha256
 from pydantic import BaseModel, Field, create_model, ConfigDict
@@ -200,7 +201,7 @@ def obligations(package, strategy, proposal):
     register={m['id']:m for m in package.get('matters',[])}
     def add(key,field,sources,instruction):
         result.append({'id':key,'field':field,'sources':sources,'instruction':instruction,
-            'output_scope':'internal' if field.startswith('comparisons/') or (field.startswith('candidates/') and not field.endswith('/submission_bio')) else 'audit' if field in ('leadership','evidence_gaps','executive_assessment') else 'submission'})
+            'output_scope':'internal' if field.startswith('comparisons/') or (field.startswith('candidates/') and not field.endswith('/submission_bio')) else 'audit' if field in audit_sections.REVIEWED else 'submission'})
     for i,argument in enumerate(proposal.get('case_plan',{}).get('institutional_arguments',[])):
         sources=[register.get(e['matter_id'],{}) for e in argument.get('evidence',[])]
         for field in ('b10','c2'):
@@ -287,7 +288,7 @@ def obligations(package, strategy, proposal):
                 add(f'profile:{i}:{unit["reference"]}',f'candidates/{i}/submission_bio',[{'source_excerpt':unit['source_quote']}]+privacy_sources,
                     'Independently judge preservation of this ORIGINAL profile credential alongside matter work. Material prior employment, professional office, regional responsibility and qualifications must survive. Privacy may generalize an identity but must preserve the role and relationship. A former employer or professional association must retain its source name unless an actual source/register restriction applies; a hypothetical client-permission gap is not such a restriction. A CLIENT named only in a lawyer profile with no publishable register matter is a different case: RankPilot does not publish it, so its generalization is correct, not a loss. Check EVERY named entity, relationship and privacy_basis against the original, including entities omitted from the internal records. A quote about employment alone is NOT a confidentiality restriction, and another entity\'s restriction does not apply. A literal privacy_basis is not semantic permission to anonymize. An omit decision is not proof: reject an unsupported loss of a material credential. Internal proposal decisions: '+str(decisions))
     for i,leader in enumerate(additional_leaders(package,strategy)):
-        add(f'leader:{i}','leadership',[register[mid] for mid in leader['matter_ids']], 'Evaluate '+leader['name']+' internally; preserve documented work and request only genuinely absent seniority/profile facts. Do not invent a public bio.')
+        add(f'leader:{i}','leadership',[register[mid] for mid in leader['matter_ids']], 'Evaluate '+leader['name']+' internally: the documented leadership (which mandates), why this filing does not nominate that lawyer and what would change it, which is only something the firm holds (its decision to present that lawyer in this practice, or that lawyer\'s own contribution to named mandates). The work and the stage of each mandate are assessed in the portfolio section and need not be repeated here. Never request a biography, a public profile or a career history: a publicly documented career is research of the tool. Do not invent a public bio.')
     for i,comparison in enumerate(proposal.get('comparisons',[])):
         add(f'comparison:{i}','evidence_gaps' if comparison.get('audit_required',True) else f'comparisons/{i}/tradeoff',[register.get(comparison.get(k),{}) for k in ('selected_id','alternative_id')], ('Preserve this specific validated tradeoff in the Audit. ' if comparison.get('audit_required',True) else 'Evaluate this INTERNAL tradeoff in the development proposal; do not require its publication in the executive Audit. ')+'Do not replace the comparative reasoning with a generic dilution statement: '+comparison.get('incremental_contribution','')+' '+comparison.get('tradeoff',''))
     # The public argument must keep a supplied target as a request, not a ranking.
@@ -323,13 +324,14 @@ def obligations(package, strategy, proposal):
                      if d.get('disposition')=='core' and d['matter_id'] in register]
         add('editorial:c2_distinct_argument','c2',all_sources,
             'Build the case from distinct evidenced reasons and state the practice ranking aspiration at most once, as the conclusion of the argument: never as the opening sentence and never by saying the firm is unranked, new to the ranking or seeking first-time recognition. The category of the current shared decision for a nominated lawyer is a different aspiration: stating it once for that lawyer, beside their evidence or in the conclusion, is not a repeated request and is not a defect. Two equivalent requests or a repeated service catalogue do not execute this requirement. Check semantic repetition, not just identical strings. Do not demand invented market standing or longer prose.')
-        add('editorial:market_comparison','executive_assessment',
+        # v1.0.136: the comparison with competitors has its own section of the Audit.
+        add('editorial:market_comparison','competitive_position',
             all_sources+[{'source_excerpt':str(package.get('ranking_verification',{}))}],
             'Where retrieved scoped peer commentary exists, compare its actual capabilities with the selected portfolio using concrete distinctions. A table-only or absent retrieval supports a precise limitation, not invented competitors or a comparative market claim. Check this obligation independently of hero rationale and letter length.')
         for i,candidate in enumerate(proposal.get('candidates',[])):
             add(f'editorial:shared_category:{i}','leadership',
                 [p for p in package.get('lawyers',[]) if identity(p.get('name') or p.get('fullName'))==identity(candidate.get('name'))],
-                'The internal Audit and Submission must execute ONE current nomination/category decision. Do not qualify a different label in Audit while leaving it asserted in the Submission. Compare this exact structured decision and explain source-supported uncertainty consistently: '+str({k:candidate.get(k) for k in ('name','recommendation','suggested_ranking','category_missing_criterion','recommended_action')}))
+                'The internal Audit and Submission must execute ONE current nomination/category decision. Do not qualify a different label in Audit while leaving it asserted in the Submission. A suggested_ranking of "Category pending" is the decision to propose no category in this cycle, and the Audit prints it as «Categoría propuesta: ninguna en este ciclo»: that wording executes the decision. Compare this exact structured decision and explain source-supported uncertainty consistently: '+str({k:candidate.get(k) for k in ('name','recommendation','suggested_ranking','category_missing_criterion','recommended_action')}))
     from core import finale
     result=finale.obligations(package,strategy,proposal,result,register)
     verified=set(package.get('_verified_field_obligations',[]))
@@ -338,9 +340,9 @@ def obligations(package, strategy, proposal):
 
 def execution_output(package, proposal, letter, path):
     """Same visible formatting as the renderers, without altering facts or words."""
-    is_letter=path in ('leadership','evidence_gaps','executive_assessment')
+    is_letter=path in audit_sections.REVIEWED
     if is_letter:
-        value=letter.get(path,'');rendered=package.get('rendered_audit')
+        value=audit_sections.field_text(letter,path);rendered=package.get('rendered_audit')
         value=re.sub(r'\*\*([^*\n]+)\*\*|\*([^*\n]+)\*',lambda m:m.group(1) or m.group(2),str(value))
         value=re.sub(r'(?m)^\s*#{1,6}\s+','',value)
         from core.ranking_wording import visible_status
@@ -509,7 +511,7 @@ def execution_defects(package, strategy, proposal, letter, checks):
     defects=[]
     for check in checks:
         obligation=expected[check['obligation_id']];path=obligation['field']
-        is_letter=path in ('leadership','evidence_gaps','executive_assessment')
+        is_letter=path in audit_sections.REVIEWED
         generated,rendered=execution_output(package,proposal,letter,path)
         quote=norm(check.get('artifact_quote'))
         if not quote or quote not in norm(generated) or (rendered is not None and quote not in norm(rendered)):

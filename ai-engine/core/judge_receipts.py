@@ -10,6 +10,7 @@ receipts: a changed word, a changed instruction or a forged receipt is
 re-reviewed. Failed obligations and the global acceptance of both files are
 always reviewed again.
 """
+from core import audit_contract
 import hashlib
 import hmac
 import json
@@ -42,11 +43,11 @@ def digest(package, proposal, letter, obligation):
     output, rendered = execution_output(package, proposal, letter, obligation['field'])
     sources = [s.get('id') or s.get('name') or s.get('fullName') or _norm(s.get('source_excerpt'))[:200] for s in obligation.get('sources', [])]
     everything = None
-    if str(obligation.get('id', '')).startswith(CROSS_FIELD) or obligation['field'] in ('leadership', 'evidence_gaps', 'executive_assessment'):
+    if str(obligation.get('id', '')).startswith(CROSS_FIELD) or obligation['field'] in audit_contract.REVIEWED:
         generated = {'b10': proposal.get('b10'), 'c2': proposal.get('c2'), 'comparisons': proposal.get('comparisons'),
                      'matters': [m.get('text') for m in proposal.get('matters', [])],
                      'candidates': [[c.get(k) for k in ('submission_bio', 'suggested_ranking', 'recommendation', 'category_rationale')] for c in proposal.get('candidates', [])],
-                     'letter': {k: letter.get(k) for k in ('executive_assessment', 'portfolio', 'leadership', 'evidence_gaps', 'next_steps')}}
+                     'letter': {k: letter.get(k) for k in audit_contract.FIELDS if k in audit_contract.REQUIRED or letter.get(k)}}
         everything = hashlib.sha256(json.dumps(generated, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
     material = json.dumps({'output': _norm(output), 'rendered': _norm(rendered) if rendered is not None else None, 'all_generated': everything,
                            'instruction': _norm(obligation.get('instruction')), 'sources': sources,

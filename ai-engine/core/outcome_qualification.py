@@ -24,7 +24,8 @@ def generated_claim_texts(package, scope, draft_context=None):
         return [package.get('rendered_artifact' if scope=='submission' else 'rendered_audit','')]
     context=draft_context or {}
     if scope=='letter':
-        return [context.get('letter',{}).get(key,'') for key in ('executive_assessment','portfolio','leadership','evidence_gaps','next_steps')]
+        from core.audit_contract import FIELDS
+        return [context.get('letter',{}).get(key,'') for key in FIELDS]
     development=context.get('development') or {}
     return ([development.get(key,'') for key in ('b10','c2')]
         + [matter.get(key,'') for matter in development.get('matters',[]) for key in ('text','completion_status')]

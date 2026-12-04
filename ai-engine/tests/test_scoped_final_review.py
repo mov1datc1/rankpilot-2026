@@ -114,8 +114,8 @@ class ScopedFinalReviewTests(unittest.TestCase):
         state = case.fixture()
         result = audit.write(state, Provider())
         proofs = [r for r in result['field_review_receipts'] if r.get('version') == audit.REVIEW_VERSION]
-        self.assertEqual({p['field'] for p in proofs}, {'leadership#L01', 'evidence_gaps', 'executive_assessment'})
-        rendered = '\n'.join(audit.visible(result['letter'][k]) for k in ('executive_assessment', 'portfolio', 'leadership', 'evidence_gaps', 'next_steps'))
+        self.assertEqual({p['field'] for p in proofs}, {'leadership#L01', 'evidence_gaps', 'competitive_position'})
+        rendered = '\n'.join(audit.visible(result['letter'][k]) for k in audit.contract.FIELDS)
         package = {'rendered_audit': rendered, 'field_review_receipts': proofs}
         wanted = {o for p in proofs for o in p['obligation_ids']}
         self.assertEqual(set(audit.verified_obligations(package)), wanted)
