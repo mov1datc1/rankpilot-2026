@@ -24,11 +24,13 @@ It is a measuring instrument, not an approval, and it changes nothing in product
 
   PYTHONPATH=. python -m evals.preservation_exam dry
   PYTHONPATH=. python -m evals.preservation_exam live <case.json> [--out result.json] [--only matters|coherence]
+                                                 [--matters-from earlier-result.json]
 
 case.json (private, never committed):
   {"objectives": text, "c2_original": text, "c2_delivered": text, "audit": text, "submission": text,
    "matters": [{"label": text, "section": "D" | "E", "original": text, "delivered": text,
-                "original_narrative": text, "delivered_narrative": text}]}
+                "original_narrative": text, "delivered_narrative": text}],
+   "owner_verdicts": {"K01": "failed", ...}}   optional: what the editorial owner herself said of this case
 """
 import json
 import sys
@@ -85,7 +87,9 @@ appears in no field of the delivered record, is lost.
 confidentiality_conflicts: a datum the ORIGINAL marks as confidential or restricted (for
 example a value field that says "Confidential") that the DELIVERED record prints in a
 publishable (section D) field or narrative; or the reverse contradiction inside the original
-itself. Quote the datum and name the field. Empty list when there is none.
+itself. A restriction is an explicit mark on the datum ("Confidential", "not for
+publication", "do not disclose"); the printed label of a form field is not one. Quote the
+datum and name the field. Empty list when there is none.
 additions: a fact the DELIVERED record states that the ORIGINAL record gives nowhere. Empty
 list when there is none. Be strict and literal: this is a count, not an approval.'''
 
@@ -115,28 +119,28 @@ def matter_schema(keys):
 BLOCKS = {
     '1 C2 and the Audit': {
         'K01': "C2 concedes that the firm's own current band or position is accurate while the objective is a higher one. Acknowledging the general quality of the directory's coverage of the market is NOT this.",
-        'K02': 'With an objective that contests the current positioning, C2 does not contest that positioning from its opening paragraph.',
-        'K03': 'C2 does not use the mandate the Audit names as the hero, or the mandates the Audit rates as its strongest evidence.',
+        'K02': 'With an objective that contests the current positioning, the contest of that positioning is not the thesis of the opening paragraph of C2: it opens on something else, or accepts the position first.',
+        'K03': 'The mandate the Audit names as its hero (main matter) is absent from C2.',
         'K04': 'C2 rests its argument on a mandate the Audit rates insufficiently documented, weak or contradictory.',
         'K05': 'The differentiation or competitive conclusion the Audit reaches is absent from C2.',
-        'K06': 'C2 only reformulates the original C2: it brings no argument, mandate or comparison from the analysis.',
+        'K06': 'C2 keeps the argument and the order of the original C2 and rewords it, instead of building its case from the conclusions of the Audit (its strongest mandates, its differentiation, its comparison with the other firms).',
         'K07': 'C2 drops a thesis or an argument of the original C2 that the Audit does not contradict.',
         'K08': 'A statement of the Submission contradicts a finding or a recommendation of the Audit.',
     },
     '3 matters with potential': {
-        'K09': 'The Audit excludes or reserves a matter because its practice component is insufficiently documented, as a final decision, without first asking concrete questions meant to identify and develop that component.',
-        'K10': 'The Audit does not tell apart four situations: matters sufficiently documented; matters with strategic potential whose evidence needs expanding; matters with contradictory information to clarify; matters whose lack of relevance to the practice is confirmed.',
+        'K09': 'The Audit presents the exclusion or the reserve of a matter whose practice component is insufficiently documented as a decision already taken, instead of a provisional one held until the firm answers concrete questions meant to identify and develop that component. A question asked next to an exclusion already decided fails this.',
+        'K10': 'The Audit does not place each matter in one of four situations, with these or equivalent labels: sufficiently documented; strategic potential whose evidence needs expanding; contradictory information to clarify; lack of relevance to the practice confirmed. A matter with contradictory information labelled like a merely under-documented one fails this.',
         'K11': 'The Audit treats an absence of evidence as an absence of relevant work.',
     },
     '4 individual roles': {
-        'K12': 'For the lawyers it assesses, the Audit does not distinguish autonomous leadership, co-leadership, specialised technical responsibility and participation as a team member.',
+        'K12': 'For the lawyers it assesses, the Audit does not distinguish four levels: autonomous leadership, co-leadership, specialised technical responsibility and participation as a team member. An Audit that knows only leader, co-leader and team member fails this.',
     },
     '5 inconsistencies and confidentiality': {
         'K13': 'An inconsistency the Audit detects is not turned into a specific follow-up question that would recover the evidence (which proceeding, which decision, its date, amount and grounds): there is only a request to confirm which version is right, or no question.',
         'K14': 'A datum the original marks confidential is printed in a publishable section or field (confidentiality_conflicts lists what the matter comparison found), and the Audit does not flag it for resolution before the final delivery.',
     },
     '7 competitive benchmarking': {
-        'K15': 'The competitive analysis does not separate expressly the current-band peers (horizontal: differentiation from direct competitors) from the target-band benchmarks (vertical: the evidence that supports a candidacy for the higher band).',
+        'K15': 'The competitive analysis does not carry out two different analyses: a horizontal one against the current-band peers (what differentiates the practice from its direct competitors) and a vertical one against the target-band benchmarks (whether the evidence supports a candidacy for the higher band). Labelling each competitor with its band and asking the same question of all of them fails this.',
         'K16': 'The absence of a specialisation that a higher-band competitor has is read as a competitive weakness or gap, instead of assessing equivalence in sophistication, complexity, commercial relevance and institutional depth.',
         'K17': 'Total years of recognition in the directory are stated as years in a specific band, without historical evidence of the band of each year.',
     },
@@ -206,6 +210,11 @@ def summary(case, rulings, coherence=None):
               'rate': round(held / strategic, 2) if strategic else None,
               'confidentiality_conflicts': [c for r in rows for c in r['confidentiality_conflicts']]}
     if coherence is not None:
+        # The editorial owner's own verdicts on this case, when the private case carries them:
+        # the examiner is measured against her before a version is measured against the examiner.
+        owner = case.get('owner_verdicts') or {}
+        report['owner'] = {'stated': len(owner), 'agreed': sum(1 for k, v in owner.items() if (coherence.get(k) or {}).get('status') == v),
+                           'disagreed': sorted(k for k, v in owner.items() if (coherence.get(k) or {}).get('status') != v)}
         failed = sorted(k for k, v in coherence.items() if v.get('status') == 'failed')
         report['coherence'] = {'failed': len(failed), 'failed_ids': failed,
                                'met': sum(1 for v in coherence.values() if v.get('status') == 'met'),
@@ -248,7 +257,8 @@ def main(argv):
     case = json.load(open(argv[2], encoding='utf-8'))
     only = argv[argv.index('--only') + 1] if '--only' in argv else ''
     usage = {'input_tokens': 0, 'output_tokens': 0}
-    rulings = run_matters(case, usage) if only != 'coherence' else {}
+    reuse = json.load(open(argv[argv.index('--matters-from') + 1], encoding='utf-8'))['matters'] if '--matters-from' in argv else None
+    rulings = reuse if reuse is not None else run_matters(case, usage) if only != 'coherence' else {}
     conflicts = [{'matter': case['matters'][int(key[1:]) - 1].get('label'), 'conflict': c}
                  for key, r in rulings.items() for c in r.get('confidentiality_conflicts') or []]
     coherence = run_coherence(case, conflicts, usage) if only != 'matters' else None
@@ -265,6 +275,8 @@ def main(argv):
         print('COHERENCE failed', report['coherence']['failed'], '| met', report['coherence']['met'], '| not applicable', report['coherence']['not_applicable'])
         for key in report['coherence']['failed_ids']:
             print('  ', key, CRITERIA[key][:70], '=>', coherence[key]['evidence'][:260])
+        if report['owner']['stated']:
+            print('OWNER verdicts stated', report['owner']['stated'], '| examiner agrees', report['owner']['agreed'], '| disagrees on', report['owner']['disagreed'])
     if '--out' in argv:
         json.dump({'summary': report, 'matters': rulings, 'coherence': coherence, 'usage': usage},
                   open(argv[argv.index('--out') + 1], 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

@@ -46,6 +46,14 @@ def test_the_summary_adds_matters_kinds_and_coherence():
     assert report['confidentiality_conflicts'] == ['Value marked confidential printed in D3']
     assert report['coherence']['failed_ids'] == ['K01'] and report['coherence']['not_applicable'] == 1
     assert report['coherence']['by_block']['1 C2 and the Audit'] == ['K01']
+    assert report['owner'] == {'stated': 0, 'agreed': 0, 'disagreed': []}
+
+
+def test_the_examiner_is_measured_against_the_owner_verdicts_of_the_case():
+    coherence = {key: {'status': 'met', 'evidence': ''} for key in exam.CRITERIA}
+    coherence['K01'] = {'status': 'failed', 'evidence': 'q'}
+    case = {**CASE, 'owner_verdicts': {'K01': 'failed', 'K09': 'failed', 'K05': 'met'}}
+    assert exam.summary(case, RULINGS, coherence)['owner'] == {'stated': 3, 'agreed': 2, 'disagreed': ['K09']}
 
 
 def test_one_ruling_is_required_for_every_matter_and_every_criterion():
