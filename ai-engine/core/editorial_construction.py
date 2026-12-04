@@ -987,9 +987,13 @@ def advance(state, invoke):
                 'selection_rationale':{d['matter_id']:d.get('rationale','') for d in strategy.get('matters',[]) if d.get('matter_id') in ids},
                 **({'hero_rationale':work.get('hero_rationale','')} if strategy.get('hero_matter_id') in ids else {})}
             if source_owned:
-                bindings=construction_bindings.matter_bindings(payload['evidence_plan'])
+                # v1.0.137: the firm's own record is the inventory, not the plan's selection.
+                from core import record_inventory
+                records=record_inventory.for_plan(package,payload['evidence_plan'])
+                bindings=construction_bindings.matter_bindings(payload['evidence_plan'],records)
                 schema=construction_bindings.matter_schema(matter,bindings)
                 payload['source_bindings']=bindings
+                if any(records.values()):task += '\n'+record_inventory.TASK
                 task += '\nWrite the supplied canonical matter slots exactly once. Do not return matter IDs or source quotations: the application owns them. For every original anchor return anchor_execution with an exact passage from this same narrative that develops its material meaning. A public restriction changes disclosure, not legal substance. Bindings are not a semantic approval: retain all original qualifications, actors and outcomes in the prose.'
         elif kind=='bio':
             i=unit['index'];c=work['candidates'][i]
@@ -1263,6 +1267,7 @@ def advance(state, invoke):
                 'plan_binding_contract':pending.get('plan_binding_contract'),
                 'plan_comparison_recovery':pending.get('plan_comparison_recovery'),
                 'anchor_bindings':pending.get('anchor_bindings',[]),
+                'record_inventory':__import__('core.record_inventory',fromlist=['x']).report(pending.get('anchor_bindings',[])),
                 'dropped_support':pending.get('dropped_support',[]),
                 'unit_corrections':pending.get('unit_corrections',{}),
                 'plan_fixes':pending.get('plan_fixes',[]),

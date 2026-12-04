@@ -122,22 +122,33 @@ def privacy_register(package):
     return [{k: copy.deepcopy(m[k]) for k in keys if k in m} for m in package.get('matters', [])]
 
 
-def matter_bindings(evidence_plan):
+def matter_bindings(evidence_plan, records=None):
+    """The plan's anchors of each matter and, when supplied, the units of the firm's own record
+    that those anchors do not hold (v1.0.137, core.record_inventory)."""
+    records = records or {}
     return {f'M{i+1:02d}': {'matter_id': m['matter_id'], 'anchors': {
         'issue': m['legal_issue_source_quote'],
-        **{f'evidence_{j+1:02d}': q for j, q in enumerate(m['decisive_source_quotes'])}}}
+        **{f'evidence_{j+1:02d}': q for j, q in enumerate(m['decisive_source_quotes'])}},
+        **({'record': {f'record_{j+1:02d}': unit for j, unit in enumerate(records[m['matter_id']])}} if records.get(m['matter_id']) else {})}
         for i, m in enumerate(evidence_plan)}
 
 
 def matter_schema(matter_model, bindings):
+    from typing import Literal
+    from core.record_inventory import WITHHELD
+    carried = create_model('RecordUnitExecution', __config__=ConfigDict(extra='forbid'),
+        passage=(str, Field(description='Exact passage of this narrative that carries the information of the unit; empty string only when withheld.')),
+        withheld=(Literal[('', *WITHHELD)], Field(description='Empty when the narrative carries the unit. Otherwise the one reason it must not appear; brevity is never a reason.')))
     fields = {}
     for key, source in bindings.items():
         proofs = create_model('MatterAnchorPassages_'+key, __config__=ConfigDict(extra='forbid'), **{
             ref: (str, Field(min_length=1, description='Exact passage in this narrative executing original anchor '+ref+'. Public restrictions require safe generalisation, not disclosure.'))
             for ref in source['anchors']})
+        record = {'record_execution': (create_model('MatterRecordUnits_'+key, __config__=ConfigDict(extra='forbid'), **{
+            ref: (carried, Field(description='Unit '+ref+' of the original record of this matter.')) for ref in source['record']}), ...)} if source.get('record') else {}
         unit = create_model('SourceOwnedMatter_'+key, __config__=ConfigDict(extra='forbid'), **{
             **{k: (matter_model.model_fields[k].annotation, copy.deepcopy(matter_model.model_fields[k])) for k in ('text','completion_status')},
-            'anchor_execution': (proofs, ...)})
+            'anchor_execution': (proofs, ...), **record})
         fields[key] = (unit, Field(description='Write only original matter '+source['matter_id']))
     items = create_model('CanonicalMatterSlots', __config__=ConfigDict(extra='forbid'), **fields)
     return create_model('MatterNarratives', __config__=ConfigDict(extra='forbid'), matters=(items, ...))
@@ -153,5 +164,12 @@ def expand_matters(value, bindings):
             receipts.append({'matter_id': source['matter_id'], 'anchor': ref,
                 'source_quote': source['anchors'][ref], 'output_quote': quote,
                 'binding_verified': bound, 'semantic_review': 'pending'})
+        # v1.0.137: every unit of the firm's own record is carried or withheld with its reason.
+        for ref, answer in (unit.get('record_execution') or {}).items():
+            passage, reason = str(answer.get('passage') or ''), str(answer.get('withheld') or '')
+            receipts.append({'matter_id': source['matter_id'], 'anchor': ref, 'kind': 'record',
+                'source_quote': source['record'][ref], 'output_quote': passage, 'withheld': reason,
+                'binding_verified': bool(not reason and norm(passage) and norm(passage) in norm(unit['text'])),
+                'semantic_review': 'pending'})
         matters.append({'matter_id': source['matter_id'], 'text': unit['text'], 'completion_status': unit['completion_status']})
     return {'matters': matters}, receipts

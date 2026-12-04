@@ -42,7 +42,8 @@ def answer(schema, payload, proposal):
             register={m['matter_id']:m for m in value['matters']}
             value['matters']={key:{'text':register[source['matter_id']]['text'],
                 'completion_status':register[source['matter_id']].get('completion_status',''),
-                'anchor_execution':{ref:register[source['matter_id']]['text'] for ref in source['anchors']}}
+                'anchor_execution':{ref:register[source['matter_id']]['text'] for ref in source['anchors']},
+                **({'record_execution':{ref:{'passage':register[source['matter_id']]['text'],'withheld':''} for ref in source['record']}} if source.get('record') else {})}
                 for key,source in payload['source_bindings'].items()}
     if schema.__name__=='InstitutionalProse' and payload.get('argument_bindings'):
         value['institutional_execution']={f'A{e["argument_index"]+1:02d}':{k:v for k,v in e.items() if k!='argument_index'} for e in value['institutional_execution']}
