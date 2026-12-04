@@ -207,6 +207,41 @@ without a sufficient benchmark: a critical error. The Audit never says that the 
 information or the comparison is limited when the search has not been exhausted: that is a
 research task of the tool, not a sentence to rewrite.'''
 
+CONSULTING = '''THE AUDIT AS A CONSULTING PRODUCT (the owner's reasons to reject an Audit; she states that
+not all of them block).
+Strategic assessment. The current position, the firm's aspiration, the recommended objective
+and the long-term potential are four different things. A recommendation never ignores the
+current ranking, never reproduces the firm's aspiration uncritically and never rejects it
+arbitrarily; it names the gaps that keep the desired position out of reach. Each candidacy
+is assessed separately; the credentials of the practice are not the credentials of each
+lawyer; a recommended category exists in the directory; a recognition already held has a
+strategy to consolidate or defend it.
+Evidence. A weak credential is not an under-documented credential, and a mandate is never
+judged by the quality of its original description. The Audit names what is not documented
+about the legal work, the leadership and the individual contributions, and the information
+that would turn an apparently ordinary mandate into a competitive credential.
+Questions to the firm. None whose answer is in the Submission, in the sources supplied or in
+reasonable public research; none generic; one per root cause; ordered by strategic impact;
+each says what information is needed and what for; none to solve a limitation of the tool.
+The aim is the most strategically relevant information with the least friction for the
+client, not an exhaustive questionnaire.
+Recommendations. None that could be given to any firm. Each derives from the diagnosis and
+closes an identified gap with a concrete action; immediate actions are told apart from
+medium and long term ones; they are prioritised by impact, urgency and feasibility; each
+names who carries it out; they do not contradict each other across sections and do not add
+needless work to the client; together they form a roadmap. None promises or forecasts a
+result that depends on the directory.
+The product. Clear strategic conclusions, not a summary of the Submission; a problem comes
+with its proposed solution; no defensive language that prevents a useful conclusion;
+accredited facts, inferences, hypotheses and recommendations are told apart; the executive
+diagnosis and the detailed assessments agree; the action is proportionate to the problem.
+Gravity. Critical where the owner decided it: a recommendation below or ignoring the current
+ranking, a categorical recommendation without a sufficient benchmark, information retrieved
+and not used, a question or an action that leaves to the firm what the tool must research.
+A forecast or promise of a ranking result is an unsupported claim. The other reasons are an
+improvement needed: they are reported with the section they concern and never prevent
+delivering the draft.'''
+
 DELIVERABLES = '''THE THREE RECORDS. The Submission builds a persuasive, rigorous and competitive narrative for
 the directory: it shows legal sophistication instead of declaring it, and builds positioning
 arguments instead of begging for recognition. The Audit is a consulting product: strategic
@@ -254,6 +289,6 @@ and analysis; widen the research and carry out the comparison. An Audit sentence
 a search or leaves to the firm what the tool must research: critical; research engine;
 research, not a rewrite of the sentence.'''
 
-REVIEW = '\n'.join((PURPOSE, ATTRIBUTION, DISCREPANCIES, CONFIDENTIALITY, RANKINGS, TEMPORAL, INTELLIGENCE, DELIVERABLES, OBSERVATIONS))
+REVIEW = '\n'.join((PURPOSE, ATTRIBUTION, DISCREPANCIES, CONFIDENTIALITY, RANKINGS, TEMPORAL, INTELLIGENCE, CONSULTING, DELIVERABLES, OBSERVATIONS))
 SUBMISSION = '\n'.join((PURPOSE, ATTRIBUTION, DISCREPANCIES, CONFIDENTIALITY, DELIVERABLES))
-AUDIT = '\n'.join((PURPOSE, ATTRIBUTION, DISCREPANCIES, RANKINGS, TEMPORAL, INTELLIGENCE, DELIVERABLES))
+AUDIT = '\n'.join((PURPOSE, ATTRIBUTION, DISCREPANCIES, RANKINGS, TEMPORAL, INTELLIGENCE, CONSULTING, DELIVERABLES))

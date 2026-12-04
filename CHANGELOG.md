@@ -1,3 +1,22 @@
+## 1.0.136: the Audit as a consulting product
+
+**Why.** The editorial owner defines the Audit as research, competitive intelligence, strategic assessment, evidence assessment, questions and recommendations (blocks 9 to 15 of her inventory: seventy reasons to reject an Audit). The code defined it as an internal letter that justifies the selection: five fixed sections, whose keys were written out in ten places of the engine and the application, with about 130 words for every action and no place for the competitive position, the gaps against the objective or a roadmap. A version was accepted with the judge's eight criteria, none of which looks at any of that.
+
+**Changes.**
+- `core/audit_contract.py` (new) defines the Audit once: eight sections (verdict, competitive position, portfolio, individual strategy, gap analysis, exclusions and reserves, roadmap, questions to the firm). The engine, the Word file and the application read that list (`src/lib/audit/letter-sections.ts` mirrors it; a contract test keeps both equal). An Audit written before this version keeps its five sections.
+- The application prints the facts of the directory (the firms of each band, the place of the firm, its ranked lawyers, the individual categories, the lawyers the table ranks, the direct competitors and why, the firm's lawyers recognised in other practices); the model analyses them: what the position means for the objective, one required contrast per direct competitor, and a competitive conclusion.
+- Each selected mandate is assessed, not retold, with the state of its evidence (solid, insufficiently documented, weak) and the information that would strengthen it.
+- Gap analysis: each gap states its basis (accredited fact, inference, hypothesis) and carries the actions that close it, so a recommendation without a diagnosis and a gap without an action cannot be written. Each action has a horizon, a priority, the person responsible and why it matters. The application assembles the roadmap from them and points to the questions instead of repeating them.
+- Questions to the firm: at most eight, one per mandate and one per lawyer, each with what is needed and what its answer would change; a date or a status the firm has not supplied is a question, never a gap or an action.
+- The lawyer's official commentary in the directory reaches the Audit; a further matter leader is never asked for a biography or a public profile (a publicly documented career is research of the tool), and the directory's roster settles the two spellings of one name.
+- The norm gains the owner's criteria for the Audit as a consulting product (`norm.CONSULTING`), read by the Audit writer and by the judge; their gravity follows her own decisions and the rest are improvements that never prevent delivering the draft.
+- Repairs: the action of a candidacy to document was printed twice in the constructed Audit; a decision not to propose a category yet is printed as «ninguna en este ciclo»; the post-review repair and the condensation keep the new sections; the Audit ceiling is 3,600 words in one place.
+- `evals/audit_exam.py` (new): a written Audit is examined against the seventy criteria, with the research and the Submission. A measuring instrument, not an approval.
+
+**Checked.** Python 1,309 tests and worker contracts 680. Four paid replays of the Audit stage on the saved state of a real run (113 to 158 seconds of the stage's 225; about 0.60 USD each) and the exam on the result: the Audit delivered by 1.0.135 fails 14 of the seventy criteria; the Audit of this version fails 5.
+
+**Not covered.** No complete run on this version. The five remaining failures concern one decision (a band proposed for an unranked partner without a benchmark of the lawyers of that band) and the explicit weighing of feasibility. The history of a firm's position, the profiles of individual peers, the dynamics of the market and sources outside the directory are still not researched. The exam is one model reading per Audit and its count varies between readings.
+
 ## 1.0.135: the research uses what it retrieves
 
 **Why.** The editorial owner's criteria make the tool responsible for a lawyer's current ranking and its history, the composition of the bands, the categories a directory uses and the competitive benchmark, and call information retrieved and not used a critical error. A reading of the research step found that most of that information was already being downloaded and then discarded:

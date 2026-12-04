@@ -992,6 +992,11 @@ def repair_letter(state):
     """Patch rejected Audit fields; condense globally only for a length violation."""
     from core.review_graph import invoke_role, Letter, NextAction, reconcile_next_actions, audit_word_count, AUDIT_WORD_LIMIT, condense_audit_letter
     fields=('executive_assessment','portfolio','leadership','evidence_gaps','next_actions')
+    # v1.0.136: a finding on a section of the consulting Audit is corrected in that section.
+    from core.audit_contract import ADDED
+    from core.audit_construction import word_limit
+    added=tuple(key for key in ADDED if str(state['letter'].get(key) or '').strip())
+    fields+=added
     source_questions=[d for d in state.get('repair_feedback',[]) if d.get('owner')=='user']
     feedback=[d for d in state.get('repair_feedback',[]) if d.get('owner')!='user' and d.get('scope')=='letter']
     submission_context=[d for d in state.get('repair_feedback',[]) if d.get('owner')!='user' and d.get('scope')!='letter']
@@ -1040,11 +1045,12 @@ def repair_letter(state):
         if value == fixed.get(key):
             continue
         seen.add(key);fixed[key]=value
-    fixed=reconcile_next_actions(Letter.model_validate(fixed).model_dump(),state['package'])
+    fixed=reconcile_next_actions({**{key:fixed[key] for key in added if isinstance(fixed.get(key),str)},
+                                  **Letter.model_validate(fixed).model_dump()},state['package'])
     # Repair additions are subject to the same executive-length contract as
     # initial writing. Condense once before validation instead of replaying
     # the expensive source-grounded repair with identical feedback.
-    needs_condensation=audit_word_count(fixed)>AUDIT_WORD_LIMIT
+    needs_condensation=audit_word_count(fixed)>word_limit(state)
     before_condensation=copy.deepcopy(fixed)
     fixed,trace=condense_audit_letter(state,fixed,trace)
     condensed_fields=[key for key in fixed if fixed[key]!=before_condensation.get(key)]
@@ -1058,7 +1064,7 @@ def repair_letter(state):
     errors=[d['message'] for d in conflicts]
     requires_change=any(d.get('scope')=='letter' and d.get('severity')=='critical' for d in feedback)
     if result.get('unresolved') or (requires_change and not seen):errors.append('RankPilot debe completar la corrección del Audit; no se acepta una reparación sin cambios.')
-    if audit_word_count(fixed)>AUDIT_WORD_LIMIT:errors.append('El Audit excede la extensión ejecutiva acordada.')
+    if audit_word_count(fixed)>word_limit(state):errors.append('El Audit excede la extensión ejecutiva acordada.')
     return {'letter':fixed,'writer_validated':not errors,'errors':errors,'trace':trace,
             'repair_feedback':conflicts or state.get('repair_feedback',[]),
             'letter_repair_requested':bool(errors),'writer_attempts':state.get('writer_attempts',0)+1,

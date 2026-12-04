@@ -98,13 +98,15 @@ class AuditExplainsPortfolioDecisions(unittest.TestCase):
 
     def test_budgets_leave_room_for_the_reasoning(self):
         words = ac.budgets(self.PLAN)
-        self.assertGreaterEqual(words['portfolio'], 80)
+        # v1.0.136: the slot assesses the mandate; the state of its evidence and what would
+        # strengthen it have their own fields.
+        self.assertGreaterEqual(words['portfolio'], 70)
         self.assertGreaterEqual(words['comparison'], 80)
         large = ac.budgets({**self.PLAN, 'portfolio': {f'P{i}': {} for i in range(20)}})
         self.assertGreaterEqual(large['portfolio'], 45)
 
     def test_writer_must_explain_position_reserve_and_exclusion(self):
-        self.assertIn('WHY it holds this place in the portfolio', ac.TASK)
+        self.assertIn('why it holds this place', ac.TASK)
         self.assertIn('The value of an asset alone is not competitive relevance', ac.TASK)
         self.assertIn('the selected matter was preferred', ac.TASK)
         self.assertIn('names every excluded matter', ac.TASK)
@@ -112,7 +114,7 @@ class AuditExplainsPortfolioDecisions(unittest.TestCase):
     def test_one_ceiling_everywhere(self):
         from core.review_graph import AUDIT_WORD_LIMIT
         self.assertEqual(ac.WORD_LIMIT, AUDIT_WORD_LIMIT)
-        self.assertEqual(ac.WORD_LIMIT, 2600)
+        self.assertEqual(ac.WORD_LIMIT, 3600)
 
 
 class BandNumberWithinTheObservedTable(unittest.TestCase):

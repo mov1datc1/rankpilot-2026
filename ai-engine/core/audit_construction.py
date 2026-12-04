@@ -31,10 +31,11 @@ EXCLUDED_HEADING = '**Asuntos excluidos del portafolio**'
 LINE = '— '
 # v1.0.113: the internal Audit must explain every portfolio decision; the former
 # 1,800-word ceiling forced shortcuts such as «mayor escala» and grouped exclusions.
-WORD_LIMIT = 2600
+WORD_LIMIT = 3600  # v1.0.136: competitive position, gap analysis and roadmap are part of the document
 REVIEW_SECONDS, REPAIR_SECONDS, RECHECK_SECONDS = 75, 90, 60
 
 from core import norm as _norm
+from core import audit_contract as contract
 
 TASK = '''Write the internal executive Audit in Spanish from the CURRENT shared
 decisions, the current Submission prose and the literal source anchors supplied.
@@ -48,33 +49,67 @@ category or target: they are read-only decisions that the application prints.
 Use names of clients and people, never internal IDs. This is an internal
 document, so confidential client names may appear. Do not narrate system
 stages, declare approval or ask the user to fix generated wording.
-executive_assessment (about 220 words, plus about 60 words for each profile in
-peer_profiles): filing recommendation, primary AND any
-secondary objective (pursue it, or say why it does not apply yet), objective versus
-the current position exactly as position_statement describes it (a declared or
-unmatched position is never "verified"; a supplied band or target is never
-"historical" or "previous" unless a source says so), main strength and limitation, and why the hero proves the
-case better than the strongest other selected mandate, using source-grounded
-qualitative criteria and no invented scores. Preserve the supplied target or
-explain a proposed change. Where actual retrieved peer commentary exists in
-ranking_verification, contrast concrete capabilities with this portfolio and draw
-the competitive conclusion those contrasts support (where this practice is
-stronger, where a peer is, what that means for the objective). Never write that the
-comparison or the public information is limited, never describe a search, and
-never invent a market comparison or a forecast. Give one concrete contrast for EACH
-retrieved peer profile that has commentary (a capability its commentary names
-and what this portfolio shows or lacks on it); never say a retrieved commentary
-does not permit a comparison.
-portfolio: one required slot per selected matter in the supplied order. Write
-two or three compact sentences within the slot's stated maximum: the legal
-problem, the firm's intervention and the achieved result or actual current stage,
-with decisive scale; then WHY it holds this place in the portfolio, from the
-strategy rationale and the sources: legal complexity, strategic and economic
-impact, result obtained, currency, and what it adds to the positioning of this
-practice. The value of an asset alone is not competitive relevance; no scores. The application prints the number and client name before your sentence.
+executive_assessment (about 220 words) states the conclusions of this Audit; it is
+not a summary of the Submission. It gives the filing recommendation and, as four
+separate statements, the current position exactly as position_statement describes it
+(a declared or unmatched position is never "verified"; a supplied band or target is
+never "historical" or "previous" unless a source says so), the firm's aspiration (the
+supplied target and objectives), the objective this Audit recommends and the
+longer-term potential; the primary AND any secondary objective (pursue it, or say why
+it does not apply yet); the main strength and the main gap; and why the hero proves
+the case better than the strongest other selected mandate, using source-grounded
+qualitative criteria and no invented scores. Preserve the supplied target or explain
+a proposed change. The comparison with competitors belongs in competitive_position.
+competitive_position: the application prints, above your text, what the official table
+states (the firms of each band, the place of the firm, its ranked lawyers, the
+individual categories, the direct competitors and why they are the comparison). Do
+not restate those facts: analyse them. standing (about 90 words): what that position
+means for the objective (a lawyer ranked for years in a table where the firm is not
+ranked, a firm ranked without ranked individuals, lawyers recognised in other
+practices) and how the position has evolved where the research states it. contrasts:
+one required slot per direct competitor (maximum 45 words each): a capability its
+official commentary names and what THIS portfolio shows or lacks on it. Never
+reproduce a profile without drawing the contrast, never compare by team size, value
+or number of mandates alone, and never say a retrieved commentary does not permit a
+comparison. conclusion (about 90 words): where this practice is stronger than its
+direct competitors, where a competitor is stronger, and the differentiation the
+retrieved information opens. A conclusion never goes beyond what was retrieved, and an
+absence of public evidence is never a lack of capability. Never write that the
+comparison or the public information is limited and never describe a search. When the
+application supplies no table (fact_sheet case.market is absent), standing names in
+one sentence the concrete source that could not be read as a material limitation of
+this analysis, and no categorical comparative conclusion is drawn.
+portfolio: one required object per selected matter in the supplied order. assessment
+(within its stated maximum) evaluates the mandate, it does not retell the Submission:
+what it proves for the positioning of this practice and why it holds this place, from
+the strategy rationale and the sources: the legal problem and its sophistication and
+complexity, the firm's intervention, the achieved result or actual current stage with
+its decisive scale, its relevance and impact.
+The value of an asset alone is not competitive relevance; no scores. evidence classifies the record of that mandate:
+solid when it shows the legal problem, the firm's work and the result or stage;
+under_documented when it points to a significant mandate and does not state the legal
+work, the leadership, the individual responsibilities or the result well enough to
+show it; weak only when the mandate itself adds little to this practice. A poorly
+written description is never a weak credential. It is solid only when nothing material
+is missing: when your assessment, a question to the firm or a temporal finding names
+something the record does not state for this mandate (its mechanism, its milestones,
+its result, who did what, its activity in the research period), it is
+under_documented and to_document names that information. to_document names the specific
+information that would turn the mandate into a stronger credential (the legal problem
+and the mechanism, who led and who did what, the result, the milestones of the
+period); empty string when the evidence is solid. The application prints the number
+and client name before your sentence.
 leadership: one required object per person. argument (80-130 words) explains
 why this person, their career credentials and the scope and limits of their
-personal evidence. Do not restate the nomination or category; the application
+personal evidence; for a lawyer the directory already ranks, how this filing
+consolidates or defends that recognition. Where official_commentary is supplied it is
+what the directory itself publishes about that lawyer: use it as the market's
+perception of the lawyer and say what this filing adds to it. A proposed category is
+set against the lawyers the table ranks in that category (the application prints
+them, with their firms and years): say what that comparison allows and state the
+proposal as the entry or consolidation it is, never as a calibrated certainty. The
+application prints a decision not to propose a category yet as «ninguna en este
+ciclo»: never write "Category pending" or "categoría pendiente". Do not restate the nomination or category; the application
 prints them with any pending criterion. contributions has one required slot per
 personally attributed mandate used in that person's CURRENT B9: ONE compact
 sentence (maximum 40 words) stating the person's role exactly as sourced (líder
@@ -89,8 +124,11 @@ asunto" and never "socio" or "partner" unless partner status is confirmed in
 the supplied profile. additional has one slot per further matter leader: the
 documented matter leadership; why this filing does not nominate that person,
 stated as its concrete reason in consulting language (the lawyer is not on this
-practice's roster, or the record gives no biography or track record in this
-practice); and the one fact that would change it. Each assessment is individual:
+practice's roster, or the record shows no work of that lawyer in this practice beyond
+leading the mandate); and what would change it, which is only something the firm
+holds: its decision to present that lawyer in this practice, or that lawyer's own
+contribution to named mandates of this practice. Never ask for a biography, a public
+profile or a career history: a publicly documented career is research of the tool. Each assessment is individual:
 never the same sentence for two people and never vocabulary of the tool ("esta
 unidad", "decisiones vigentes"). Never invent a public profile or title for them.
 evidence_gaps: comparisons has one required slot per client-visible reserve
@@ -106,10 +144,35 @@ matter is excluded. A reserve can have sufficient evidence and lose on
 comparative value.
 Every slot states its own maximum word count, computed so the whole Audit stays
 within the executive limit: respect it strictly, prioritising decisive facts.
-next_actions: only genuine remaining actions with their Studio destination and
-what each answer would change; missing optional information never blocks
-delivery. Do not reproduce private contact details. Ask the firm only for what the
-firm alone holds, ordered by strategic impact, one question per root cause:
+gaps (two to five) is the gap analysis: what separates the objective from what this
+filing shows today. Each gap sets what the target band, the table or a named direct
+competitor shows against what this portfolio and these lawyers show, states its basis
+(fact, inference or hypothesis) and carries the actions that close it. A date, a status or another fact the firm has not
+supplied is a question (next_actions), never a gap, and an action is a decision or a
+piece of work, never a request for information: what the firm must tell us is asked
+once, in next_actions, and is not repeated as an action. An action is
+written only under the gap it closes: name the mandate, the lawyer or the capability
+it concerns, when it can be done (before filing, next research cycle, long term), who
+carries it out and why it matters for the positioning. An action of Rankings Decoded is what remains for it to do
+after this delivery (research for the next cycle, a redraft once the firm answers);
+what this Submission already does is stated in the verdict, never recommended as an
+action. Research, benchmarking and
+drafting are actions of Rankings Decoded; facts, documents, client referees and
+decisions about mandates and people are actions of the firm. Order the gaps and the
+actions by impact on the objective, then urgency and feasibility; prefer few actions
+that move the candidacy to a long list. Never an action that any firm could be given,
+never a promise or forecast of a ranking result (the directory decides), never an
+action that contradicts another section. consolidation (zero to three) holds the
+actions that consolidate or defend a recognition the directory already gives the firm
+or one of its lawyers; empty when there is none. The application assembles the
+roadmap from these actions, by horizon.
+next_actions (at most eight) are the questions to the firm: only what the firm alone
+holds, each naming the information needed and what its answer would change, with its
+Studio destination; missing optional information never blocks delivery. Do not
+reproduce private contact details. Order them by strategic impact; ONE question per
+mandate and one per lawyer, joining everything needed about that mandate or that
+lawyer (never two questions about the same mandate), never a question the
+Submission, the sources or the research already answer:
 - a matter whose activity in the research period is not dated: not a date only,
   but what legal work was done in the period, which milestones were reached and
   what the team contributed;
@@ -117,8 +180,8 @@ firm alone holds, ordered by strategic impact, one question per root cause:
   names what to confirm (for a proceeding: its legal nature and basis, the
   institution that administers it and its legal seat) and never proposes removing
   what the firm wrote;
-- for each presented lawyer whose proofs are work of the team: that lawyer's
-  specific contribution to the named mandates;
+- for each presented lawyer whose proofs are work of the team, the lawyer who led
+  the mandates included: that lawyer's specific contribution to the named mandates;
 - for a matter whose narrative says little about the legal work: the legal
   problem, the mechanism used and the result, so that it can be shown.
 Never ask the firm for what the tool must research (a lawyer's current ranking or
@@ -320,7 +383,9 @@ def slots(state):
         if match:
             from core.editorial_case import additional_leaders
             leader = additional_leaders(package, strategy)[int(match.group(1))]
-            decision = planned.get(_fold(leader['name']), {})
+            # v1.0.136: the plan was written before the directory's roster identified this
+            # lawyer; its doubt about two spellings of one name is not carried into the Audit.
+            decision = {} if leader.get('official_name') else planned.get(_fold(leader['name']), {})
             leaders[f'A{len(leaders)+1:02d}'] = {'obligation_id': obligation['id'], 'name': leader['name'],
                 'matter_ids': list(leader['matter_ids']), 'clients': [name(mid) for mid in leader['matter_ids']],
                 'decision': decision.get('decision', ''), 'remaining_action': decision.get('remaining_action', ''),
@@ -336,34 +401,28 @@ def slots(state):
                 'incremental_contribution': comparison.get('incremental_contribution', '')}
     core = [d['matter_id'] for d in strategy.get('matters', []) if d.get('disposition') == 'core']
     portfolio = OrderedDict((f'P{i+1:02d}', {'matter_id': mid, 'client': name(mid)}) for i, mid in enumerate(core))
+    contrasts = contract.contrast_slots(state)
     return {'portfolio': portfolio, 'people': people, 'leaders': leaders, 'comparisons': comparisons,
-            'peers': peer_profiles(state)}
+            'contrasts': contrasts, 'peers': [item['name'] for item in contrasts.values()]}
 
 
 def peer_profiles(state):
-    """v1.0.126: retrieved competitor profiles with commentary, one contrast each.
-
-    The executive verdict had a fixed ~220-word budget and also had to give one
-    concrete contrast per retrieved peer: with three peers it did not fit, the
-    writer declared the comparison limited and the judge failed the Audit for
-    omitting it (three real runs). The budget now grows with each peer."""
-    verification = state.get('ranking_verification') or (state.get('package') or {}).get('ranking_verification') or {}
-    return [str((p.get('subject') or {}).get('name')) for p in ((verification.get('profile_research') or {}).get('profiles') or [])
-            if (p.get('subject') or {}).get('kind') == 'competitor' and p.get('status') == 'retrieved'
-            and str(p.get('commentary') or '').strip()][:4]
+    """Direct competitors whose official commentary was retrieved: one contrast each."""
+    return [item['name'] for item in contract.contrast_slots(state).values()]
 
 
 def word_limit(state):
-    """The executive Audit cap grows with the peer contrasts it must contain."""
+    """The Audit cap grows with the competitor contrasts it must contain."""
     return WORD_LIMIT + 60 * len(peer_profiles(state))
 
 
 def executive_words(plan):
-    return 220 + 60 * len(plan.get('peers') or [])
+    # v1.0.136: the contrasts have their own section; the verdict no longer grows with them.
+    return 220
 
 
 def executive_chars(plan):
-    return 2600 + 650 * len(plan.get('peers') or [])
+    return 2600
 
 
 def _strict(name, fields):
@@ -378,18 +437,22 @@ def budgets(plan):
     """Per-slot word budgets that keep the whole Audit near its executive limit."""
     contributions = sum(len(p['contributions']) for p in plan['people'])
     people = max(len(plan['people']), 1)
-    return {'portfolio': max(30, min(80, 900 // max(len(plan['portfolio']), 1))),
+    return {'portfolio': max(30, min(70, 900 // max(len(plan['portfolio']), 1))),
             'argument': max(45, min(130, 520 // people)),
             'contribution': max(12, min(40, 450 // max(contributions, 1))),
-            'leader': max(25, min(60, 150 // max(len(plan['leaders']), 1))),
-            'comparison': max(35, min(80, 500 // max(len(plan['comparisons']), 1)))}
+            'leader': max(30, min(60, 300 // max(len(plan['leaders']), 1))),
+            'comparison': max(35, min(80, 500 // max(len(plan['comparisons']), 1))),
+            'contrast': max(30, min(45, 320 // max(len(plan.get('contrasts') or {}), 1)))}
 
 
 def letter_schema(plan):
     from core.review_graph import NextAction
     words = budgets(plan)
-    portfolio = _strict('AuditPortfolio', {key: _text(
-        f"Contribution of {item['client']} to the case in compact Spanish (maximum {words['portfolio']} words): problem, intervention, result or stage, then why it holds this place in the portfolio (complexity, impact, result, currency, contribution to the practice positioning; asset value alone is not relevance).", words['portfolio'] * 11)
+    from typing import Literal
+    portfolio = _strict('AuditPortfolio', {key: (_strict('AuditMatter_' + key, {
+        'assessment': _text(f"Assessment of {item['client']} in compact Spanish (maximum {words['portfolio']} words): what the mandate proves for the positioning and why it holds this place (legal problem and its complexity, intervention, result or stage with decisive scale, relevance and impact). It evaluates; it does not retell the Submission. Asset value alone is not relevance.", words['portfolio'] * 11),
+        'evidence': (Literal['solid', 'under_documented', 'weak'], Field(description='solid: the record shows the legal problem, the work and the result or stage. under_documented: a significant mandate whose legal work, leadership, individual responsibilities or result the record does not state well enough. weak: the mandate itself adds little to this practice. A poorly written description is never weak.')),
+        'to_document': (str, Field(max_length=420, description='The specific information that would turn this mandate into a stronger credential, in Spanish (maximum 35 words); empty string when evidence is solid.'))}), ...)
         for key, item in plan['portfolio'].items()})
     people = {}
     for person in plan['people']:
@@ -404,8 +467,10 @@ def letter_schema(plan):
     if plan['leaders']:
         people['additional'] = (_strict('AuditAdditionalLeaders', {key: _text(
             'Internal Spanish assessment of ' + item['name'] + f" (maximum {words['leader']} words): documented matter leadership as líder del "
-            'asunto, the concrete reason this filing does not nominate this person (not on this practice roster, or no biography or track record '
-            'in this practice in the record) and the fact that would change it. Individual wording; no vocabulary of the tool.'
+            'asunto (which mandates; their work is assessed in the portfolio section), the concrete reason this filing does not nominate this person (not on this practice '
+            'roster, or no work of that lawyer in this practice beyond leading the mandate) and what would change it: the firm\'s decision to present '
+            'that lawyer here or that lawyer\'s own contribution to named mandates. Never ask for a biography or a public profile. Individual wording; no vocabulary of the tool. '
+            'The spellings of this name in the record are one person: never write that an identity is unconfirmed and never ask the firm to confirm it.'
             + ((' The directory lists this lawyer of the firm as "' + str(item.get('official_name') or item['name']) + '" (the same person). Official directory rankings of this lawyer, to be stated: ' + '; '.join(
                 f"{r.get('category')} in {r.get('practice')} ({r.get('jurisdiction')})" for r in item['official_rankings']) + '.') if item.get('official_rankings') else ''), 650)
             for key, item in plan['leaders'].items()}), ...)
@@ -416,13 +481,20 @@ def letter_schema(plan):
             f"Concrete sourced tradeoff in Spanish (maximum {words['comparison']} words) between selected " + item['selected'] + ' and reserve '
             + item['alternative'] + ', with facts and status on BOTH sides, ending with why the selected matter was preferred and what would change that. No menor/mayor escala.', words['comparison'] * 11)
             for key, item in plan['comparisons'].items()}), ...)
+    competitive = {'standing': _text('What the position in the official table means for the objective, in Spanish (about 90 words). The application prints the facts of the table above this text: analyse them, do not restate them.', 1300),
+                   'conclusion': _text('Competitive conclusion in Spanish (about 90 words): where this practice is stronger than its direct competitors, where a competitor is stronger, and the differentiation the retrieved information opens. Never beyond what was retrieved.', 1300)}
+    if plan.get('contrasts'):
+        competitive['contrasts'] = (_strict('AuditContrasts', {key: _text(
+            f"Contrast with {item['name']} in Spanish (maximum {words['contrast']} words): a capability its official commentary names and what THIS portfolio shows or lacks on it.", words['contrast'] * 11)
+            for key, item in plan['contrasts'].items()}), ...)
     return _strict('ConstructedAudit', {
-        'executive_assessment': _text(f'Executive verdict in Spanish (about {executive_words(plan)} words)'
-            + ('; it includes one concrete contrast for each profile in peer_profiles: ' + ', '.join(plan.get('peers') or []) if plan.get('peers') else '')
-            + '.', executive_chars(plan)),
+        'executive_assessment': _text(f'Executive verdict in Spanish (about {executive_words(plan)} words): the conclusions of the Audit, not a summary of the Submission.', executive_chars(plan)),
+        'competitive_position': (_strict('AuditCompetitivePosition', competitive), ...),
         'portfolio': (portfolio, ...), 'leadership': (_strict('AuditLeadership', people), ...),
+        'gaps': (List[contract.Gap], Field(min_length=2, max_length=5, description='Gap analysis: what separates the objective from what this filing shows, most important first, each with its basis and the actions that close it.')),
+        'consolidation': (List[contract.Step], Field(max_length=3, description='Actions that consolidate or defend a recognition the directory already gives the firm or one of its lawyers; empty when there is none.')),
         'evidence_gaps': (_strict('AuditEvidenceGaps', gaps), ...),
-        'next_actions': (List[NextAction], Field(description='Genuine remaining actions with their destination; empty when none remain.'))})
+        'next_actions': (List[NextAction], Field(max_length=contract.MAX_QUESTIONS, description='Questions to the firm, by strategic impact: only what the firm alone holds, each naming the information needed and what its answer would change; empty when none remain.'))})
 
 
 def audit_view(state, plan=None):
@@ -448,6 +520,7 @@ def audit_view(state, plan=None):
                 'category_rationale', 'category_missing_criterion', 'category_assessment', 'why_candidate',
                 'external_evidence', 'evidence_gaps', 'recommended_action', 'biography_depth')},
             'current_b9': candidate.get('submission_bio', ''),
+            **({'official_commentary': official_commentary(state, person['name'])} if official_commentary(state, person['name']) else {}),
             'supporting_matters': candidate.get('supporting_matters', []),
             'contribution_slots': person['contributions']})
     audit_obligations = [{'id': o['id'], 'field': o['field'], 'instruction': o['instruction'], 'sources': []}
@@ -465,10 +538,28 @@ def audit_view(state, plan=None):
             'matter_register': list(register.values()),
             'portfolio_slots': plan['portfolio'], 'people': people,
             'additional_leader_slots': plan['leaders'], 'comparison_slots': plan['comparisons'],
-            'peer_profiles': plan.get('peers') or [],
+            'peer_profiles': plan.get('peers') or [], 'contrast_slots': plan.get('contrasts') or {},
+            'table_facts_printed_by_the_application': contract.table_lines(state),
             'selection_advisories': state.get('selection_advisories', []),
             'repair_source_notes': (state.get('repair_report') or {}).get('source_notes', []),
             'case_obligations': audit_obligations}
+
+
+def official_commentary(state, name):
+    """What the directory itself says about this lawyer, as the research retrieved it."""
+    from core.role_evidence import identity
+    research = state.get('ranking_verification') or (state.get('package') or {}).get('ranking_verification') or {}
+    for profile in (research.get('profile_research') or {}).get('profiles') or []:
+        subject = profile.get('subject') or {}
+        if subject.get('kind') == 'competitor':
+            continue
+        names = {identity(subject.get('name')), identity(profile.get('observed_name'))}
+        if identity(name) in names or any(n and (identity(name) in n or n in identity(name)) for n in names):
+            commentary = profile.get('commentary')
+            if isinstance(commentary, list):
+                commentary = ' '.join(str(c.get('text') if isinstance(c, dict) else c) for c in commentary)
+            return ' '.join(str(commentary or '').split())[:1500]
+    return ''
 
 
 def _person_block(state, plan, content, person):
@@ -477,8 +568,10 @@ def _person_block(state, plan, content, person):
     built = content['leadership'][person['key']]
     lines = [decision_heading(candidate, state) + ' ' + built['argument'].strip()]
     if candidate.get('suggested_ranking') == 'Category pending':
+        # The heading already prints the action of a candidacy to document or to develop.
+        repeated = candidate.get('candidacy_state') in ('under_documented', 'development_potential') and str(candidate.get('recommended_action') or '').strip()
         lines[0] += (' Criterio pendiente: ' + str(candidate.get('category_missing_criterion') or '').strip()
-                     + ' Acción: ' + str(candidate.get('recommended_action') or '').strip())
+                     + ('' if repeated else ' Acción: ' + str(candidate.get('recommended_action') or '').strip()))
     if person['contributions']:
         lines.append(EVIDENCE_LABEL)
         lines += [LINE + item['client'] + ': ' + built['contributions'][key].strip()
@@ -495,6 +588,7 @@ def _comparison_line(item, text):
 
 
 VERIFIED_STATUSES = ('verified_match', 'verified_observation', 'verified_mismatch')
+IDENTITY_DOUBT = re.compile(r'identidad\s+(?:comun|unificada|confirmada|unica)|sin\s+confirmar\s+(?:su\s+)?identidad|misma\s+persona')
 VERIFIED_POSITION = re.compile(r'\b(la\s+)?posici[oó]n\s+verificada\b', re.I)
 
 
@@ -537,10 +631,19 @@ def objective_line(package, executive):
     return ''
 
 
+def _matter_line(built):
+    """Assessment, the state of the evidence and what would strengthen the mandate."""
+    if isinstance(built, str):  # an Audit built before v1.0.136
+        return built.strip()
+    line = built['assessment'].strip().rstrip('.') + '. Evidencia: ' + contract.EVIDENCE[built['evidence']] + '.'
+    extra = str(built.get('to_document') or '').strip()
+    return line + (' Para reforzarlo: ' + extra.rstrip('.') + '.' if extra and built['evidence'] != 'solid' else '')
+
+
 def render(state, plan, content):
     """Order, names, headings and decisions are application-owned."""
     from core.review_graph import reconcile_next_actions
-    portfolio = '\n'.join(f"{i+1}. {item['client']}: {content['portfolio'][key].strip()}"
+    portfolio = '\n'.join(f"{i+1}. {item['client']}: {_matter_line(content['portfolio'][key])}"
                           for i, (key, item) in enumerate(plan['portfolio'].items()))
     blocks = [_person_block(state, plan, content, person) for person in plan['people']]
     if plan['leaders']:
@@ -555,9 +658,11 @@ def render(state, plan, content):
     executive = unverified_position_wording(content['executive_assessment'].strip(),
         state.get('ranking_verification') or state['package'].get('ranking_verification') or {})
     line = objective_line(state['package'], executive)
-    letter = {'executive_assessment': (executive + ' ' + line).strip() if line else executive, 'portfolio': portfolio,
-              'leadership': '\n\n'.join(blocks), 'evidence_gaps': '\n'.join(sections),
-              'next_steps': '', 'next_actions': copy.deepcopy(content.get('next_actions', []))}
+    letter = {'executive_assessment': (executive + ' ' + line).strip() if line else executive,
+              'competitive_position': contract.render_competitive(state, plan, content), 'portfolio': portfolio,
+              'leadership': '\n\n'.join(blocks), 'gap_analysis': contract.render_gaps(content),
+              'evidence_gaps': '\n'.join(sections), 'roadmap': contract.render_roadmap(content),
+              'next_steps': '', 'next_actions': copy.deepcopy(content.get('next_actions', []))[:contract.MAX_QUESTIONS]}
     names = {str(m['id']): _label(m) for m in state['package'].get('matters', [])}
     for field, text in list(letter.items()):
         if not isinstance(text, str):
@@ -598,8 +703,29 @@ LINKING = re.compile(r'[\s,(:\u2014-]*(?:(?:figura|actua|actuo|es|fue|aparece|co
 def slot_texts(plan, content):
     """Every model-owned text with its address and, where implicit, its subject."""
     yield 'executive_assessment', content['executive_assessment'], None
+    competitive = content.get('competitive_position') or {}
+    for key in ('standing', 'conclusion'):
+        if str(competitive.get(key) or '').strip():
+            yield 'competitive_position/' + key, competitive[key], None
+    for key in plan.get('contrasts') or {}:
+        if str((competitive.get('contrasts') or {}).get(key) or '').strip():
+            yield 'competitive_position/contrasts/' + key, competitive['contrasts'][key], None
     for key in plan['portfolio']:
-        yield 'portfolio/' + key, content['portfolio'][key], None
+        built = content['portfolio'][key]
+        if isinstance(built, str):
+            yield 'portfolio/' + key, built, None
+            continue
+        yield 'portfolio/' + key + '/assessment', built['assessment'], None
+        if str(built.get('to_document') or '').strip():
+            yield 'portfolio/' + key + '/to_document', built['to_document'], None
+    for i, gap in enumerate(content.get('gaps') or []):
+        yield f'gaps/{i}/gap', gap['gap'], None
+        for j, step in enumerate(gap.get('actions') or []):
+            yield f'gaps/{i}/actions/{j}/action', step['action'], None
+            yield f'gaps/{i}/actions/{j}/why', step['why'], None
+    for j, step in enumerate(content.get('consolidation') or []):
+        yield f'consolidation/{j}/action', step['action'], None
+        yield f'consolidation/{j}/why', step['why'], None
     for person in plan['people']:
         built = content['leadership'][person['key']]
         yield 'leadership/' + person['key'] + '/argument', built['argument'], person['name']
@@ -758,7 +884,7 @@ def units(state, plan, letter, content):
                 item = plan['leaders'][slot[2]]
                 extra.append({'shared_decision': {'name': item['name'], 'decision': item['decision'],
                                                   'remaining_action': item['remaining_action']}})
-        elif obligation['field'] in ('evidence_gaps', 'executive_assessment', 'leadership'):
+        elif obligation['field'] in contract.REVIEWED:
             target = unit(obligation['field'], letter.get(obligation['field'], ''))
             slot = slot_of.get(identifier)
             if slot:
@@ -877,7 +1003,7 @@ def _set(content, path, value):
     node = content
     parts = path.split('/')
     for part in parts[:-1]:
-        node = node[part]
+        node = node[int(part)] if isinstance(node, list) else node[part]
     node[parts[-1]] = value
 
 
@@ -887,7 +1013,8 @@ def repair(state, plan, content, defects, invoke, trace):
     if not targets:
         return content, [], trace
     keys = {f'R{i+1:02d}': path for i, path in enumerate(targets)}
-    limits = {'executive_assessment': executive_chars(plan), 'argument': 1600, 'exclusions': 2400, 'other_reserves': 500}
+    limits = {'executive_assessment': executive_chars(plan), 'argument': 1600, 'exclusions': 2400, 'other_reserves': 500,
+              'standing': 1300, 'conclusion': 1300, 'gap': 560, 'action': 420, 'why': 300, 'to_document': 420}
     schema = _strict('AuditSlotRepair', {key: _text('Corrected Spanish text for ' + str(targets[path]['label']) + '.',
                      limits.get(path.split('/')[-1], 700)) for key, path in keys.items()})
     payload = {'slots': {key: {'slot': path, **targets[path]} for key, path in keys.items()},
@@ -916,6 +1043,14 @@ def _deterministic(state, plan, letter, content):
     # v1.0.131 root-cause inventory: the Audit's statements of confirmed facts (leading is
     # not executing; declared and verified rankings) are checked in code, slot by slot, and
     # repaired by the slot repair before any review.
+    for key, item in plan['leaders'].items():
+        text = str(content['leadership'].get('additional', {}).get(key) or '')
+        if item.get('official_name') and IDENTITY_DOUBT.search(_fold(text)):
+            defects.append({'code': 'UNSUPPORTED_CLAIM', 'severity': 'critical', 'scope': 'letter', 'owner': 'rankpilot',
+                'field_path': 'leadership', 'slot_path': 'leadership/additional/' + key, 'matter_id': None,
+                'source_quote': '', 'artifact_quote': '',
+                'message': 'El directorio identifica a ' + item['name'] + ' como una sola persona (' + str(item['official_name'])
+                           + '): el Audit no puede dudar de su identidad ni pedir a la firma que la confirme.'})
     from core.fact_check import audit_findings
     for finding in audit_findings(state['package'], state.get('development') or {}, slot_texts(plan, content)):
         defects.append({'code': 'UNSUPPORTED_CLAIM', 'severity': 'critical', 'scope': 'letter', 'owner': 'rankpilot',
@@ -1005,7 +1140,8 @@ def write(state, invoke):
     return {'letter': letter, 'trace': trace,
             'field_review_receipts': carried + proofs(final_units, report['receipts']), 'writer_attempts': state.get('writer_attempts', 0) + 1,
             'writer_validated': not errors, 'errors': errors,
-            'audit_build': {'version': VERSION, 'content': content,
+            'audit_build': {'version': VERSION, 'contract': contract.VERSION, 'content': content,
                             'slots': {'portfolio': plan['portfolio'], 'people': plan['people'],
-                                      'leaders': plan['leaders'], 'comparisons': plan['comparisons']}},
+                                      'leaders': plan['leaders'], 'comparisons': plan['comparisons'],
+                                      'contrasts': plan.get('contrasts') or {}}},
             'audit_review': report}

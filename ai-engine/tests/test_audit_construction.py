@@ -28,7 +28,10 @@ def fill(annotation, text='Texto sintético de la prueba local.'):
     if origin is typing.Literal:
         return typing.get_args(annotation)[0]
     if origin in (list, typing.List):
-        return []
+        # v1.0.136: the gap analysis requires at least two gaps, each with an action.
+        item = typing.get_args(annotation)[0]
+        named = getattr(item, '__name__', '')
+        return [fill(item, text), fill(item, text)] if named == 'Gap' else [fill(item, text)] if named == 'Step' else []
     if origin is typing.Union or str(origin) == "<class 'types.UnionType'>":
         return None
     return text
@@ -128,7 +131,7 @@ class AuditConstructionTests(unittest.TestCase):
         self.assertEqual(reviewed, wanted)
         report = result['audit_review']
         self.assertEqual(report['status'], 'reviewed')
-        self.assertEqual({r['field'] for r in report['receipts']}, {'leadership#L01', 'evidence_gaps', 'executive_assessment'})
+        self.assertEqual({r['field'] for r in report['receipts']}, {'leadership#L01', 'evidence_gaps', 'competitive_position'})
         self.assertEqual(report['observations'], [])
         # Review evidence is anchors and current B9 passages, not source narratives.
         self.assertNotIn('rawNotes', json.dumps(provider.calls[1][2]))
