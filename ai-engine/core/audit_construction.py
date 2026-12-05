@@ -185,7 +185,11 @@ mandate (who retained the firm, what legal work of this practice was done, by wh
 with what result), so that the exclusion can be reconsidered; it is not repeated in
 next_actions. The application prints the situation and, for a potential or
 contradictory matter, that its exclusion is provisional: never write that such a
-matter "se excluye" as a closed decision. A reserve can have sufficient evidence and
+matter "se excluye" as a closed decision. reserve_evidence has one required slot per
+reserve matter (reserve_slots): the state of ITS record (solid, under_documented, weak),
+independent of why it lost the comparison, and what would let it be reconsidered; the
+application prints it, and prints a reserve whose record gives two versions of a fact as
+contradictory. A reserve can have sufficient evidence and
 lose on comparative value.
 Every slot states its own maximum word count, computed so the whole Audit stays
 within the executive limit: respect it strictly, prioritising decisive facts.
@@ -467,10 +471,13 @@ def slots(state):
     # v1.0.137: one slot per excluded matter, so that each has its situation and its question.
     excluded = [d['matter_id'] for d in strategy.get('matters', []) if d.get('disposition') == 'excluded' and d.get('matter_id') in register]
     exclusions = OrderedDict((f'X{i+1:02d}', {'matter_id': mid, 'client': name(mid)}) for i, mid in enumerate(excluded))
+    # v1.0.137: one slot per reserve matter for the state of its record.
+    held = [d['matter_id'] for d in strategy.get('matters', []) if d.get('disposition') == 'reserve' and d.get('matter_id') in register]
+    reserves = OrderedDict((f'R{i+1:02d}', {'matter_id': mid, 'client': name(mid)}) for i, mid in enumerate(held))
     contrasts = contract.contrast_slots(state)
     validations = pending_validations.build(package, strategy)
     return {'portfolio': portfolio, 'people': people, 'leaders': leaders, 'comparisons': comparisons,
-            'contrasts': contrasts, 'peers': [item['name'] for item in contrasts.values()], 'exclusions': exclusions,
+            'contrasts': contrasts, 'peers': [item['name'] for item in contrasts.values()], 'exclusions': exclusions, 'reserves': reserves,
             'selection_questions': carried_questions(package, strategy, validations, excluded),
             'validations': len(validations)}
 
@@ -582,6 +589,11 @@ def letter_schema(plan):
             for key, item in plan['exclusions'].items()}), ...)
     else:
         gaps['exclusions'] = (str, Field(max_length=2400, description='Empty string: no matter is excluded.'))
+    if plan.get('reserves'):
+        gaps['reserve_evidence'] = (_strict('AuditReserveEvidence', {key: (_strict('AuditReserve_' + key, {
+            'evidence': (Literal['solid', 'under_documented', 'weak'], Field(description=f"The state of the record of reserve {item['client']}, independent of why it lost the comparison. solid: the record shows the legal problem, the work and the result or stage. under_documented: a mandate with potential whose legal work, leadership, individual responsibilities or result the record does not state well enough. weak: the mandate itself adds little to this practice.")),
+            'to_document': (str, Field(max_length=300, description='The specific information that would let this reserve be reconsidered, in Spanish (maximum 25 words); empty string when evidence is solid.'))}), ...)
+            for key, item in plan['reserves'].items()}), ...)
     if plan['comparisons']:
         gaps['comparisons'] = (_strict('AuditComparisons', {key: _text(
             f"Concrete sourced tradeoff in Spanish (maximum {words['comparison']} words) between selected " + item['selected'] + ' and reserve '
@@ -668,7 +680,7 @@ def audit_view(state, plan=None):
             'matter_register': list(register.values()),
             'portfolio_slots': plan['portfolio'], 'people': people,
             'additional_leader_slots': plan['leaders'], 'comparison_slots': plan['comparisons'],
-            'exclusion_slots': plan.get('exclusions') or {},
+            'exclusion_slots': plan.get('exclusions') or {}, 'reserve_slots': plan.get('reserves') or {},
             'selection_question_slots': {key: item['question'] for key, item in (plan.get('selection_questions') or {}).items()},
             'peer_profiles': plan.get('peers') or [], 'contrast_slots': plan.get('contrasts') or {},
             'analyses_printed_by_the_application': {k: v for k, v in contract.analysis_headings(plan).items() if v},
@@ -803,7 +815,31 @@ def _matter_line(built, contradictory=False):
 
 
 def _contradictory(state, matter_id):
-    return any(m.get('id') == matter_id and m.get('contested_facts') for m in state['package'].get('matters', []))
+    return any(m.get('id') == matter_id and pending_validations.contradictory(m) for m in state['package'].get('matters', []))
+
+
+RESERVE_EVIDENCE_LABEL = 'Estado de la evidencia de cada asunto en reserva:'
+
+
+def _reserve_lines(state, plan, built):
+    """One line per reserve matter with the state of its record (v1.0.137): every matter of the
+    Audit, selected, in reserve or left out, is placed in one situation. A reserve can be
+    sufficiently documented and lose on comparative value."""
+    lines = []
+    for key, item in (plan.get('reserves') or {}).items():
+        slot = (built or {}).get(key) if isinstance(built, dict) else None
+        contradictory = _contradictory(state, item['matter_id'])
+        if not slot and not contradictory:
+            continue  # an Audit written before the reserves had a state
+        evidence = 'contradictory' if contradictory else slot['evidence']
+        line = LINE + item['client'] + '. Evidencia: ' + contract.EVIDENCE[evidence] + '.'
+        extra = str((slot or {}).get('to_document') or '').strip()
+        if contradictory:
+            line += ' La aclaración se pide en las preguntas a la firma.'
+        elif extra and evidence != 'solid':
+            line += ' Para reforzarlo: ' + extra.rstrip('.') + '.'
+        lines.append(line)
+    return [LINE + RESERVE_EVIDENCE_LABEL] + lines if lines else []
 
 
 def _exclusion_lines(state, plan, built):
@@ -836,6 +872,7 @@ def render(state, plan, content):
     reserve = [_comparison_line(item, gaps['comparisons'][key]) for key, item in plan['comparisons'].items()]
     if str(gaps.get('other_reserves') or '').strip():
         reserve.append(gaps['other_reserves'].strip())
+    reserve += _reserve_lines(state, plan, gaps.get('reserve_evidence'))
     left_out = _exclusion_lines(state, plan, gaps.get('exclusions'))
     sections = ([RESERVE_HEADING] + reserve if reserve else []) + ([EXCLUDED_HEADING] + left_out if left_out else [])
     pending = pending_validations.build(state['package'], state.get('strategy'))
@@ -862,11 +899,8 @@ def render(state, plan, content):
             if client:
                 text = re.sub(r'(?<!\w)' + re.escape(matter_id) + r'(?!\w)', lambda _: client, text)
         letter[field] = text
-    letter = reconcile_next_actions(letter, state['package'])
-    if pending or stated:
-        # v1.0.137: while a validation of the firm is pending the delivery says it is provisional.
-        letter['next_steps'] = pending_validations.heading(pending + stated) + '\n' + letter['next_steps']
-    return letter
+    # reconcile_next_actions states that the delivery is provisional while a validation is pending.
+    return reconcile_next_actions(letter, state['package'])
 
 
 def analytical_words(letter):
@@ -950,6 +984,9 @@ def slot_texts(plan, content):
     for i, item in enumerate(content.get('inconsistencies') or []):
         yield f'inconsistencies/{i}/versions', item['versions'], None
         yield f'inconsistencies/{i}/question', item['question'], None
+    for key in plan.get('reserves') or {}:
+        if str(((content['evidence_gaps'].get('reserve_evidence') or {}).get(key) or {}).get('to_document') or '').strip():
+            yield 'evidence_gaps/reserve_evidence/' + key + '/to_document', content['evidence_gaps']['reserve_evidence'][key]['to_document'], None
     exclusions = content['evidence_gaps'].get('exclusions')
     for key in ('other_reserves', 'exclusions'):
         if isinstance(content['evidence_gaps'].get(key), str) and content['evidence_gaps'][key].strip():

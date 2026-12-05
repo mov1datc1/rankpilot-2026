@@ -1283,7 +1283,7 @@ export default function SubmissionStudio({
                     <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#1A237E' }}>
                       {isLegal500 ? 'Submission · Legal 500 (Word)' : 'Submission · Chambers (Word)'}
                     </div>
-                    <div style={{ fontSize: '0.72rem', color: deliveryState.approved ? '#059669' : '#D97706', fontWeight: 500 }}>
+                    <div style={{ fontSize: '0.72rem', color: deliveryState.approved && !deliveryState.provisional ? '#059669' : '#D97706', fontWeight: 500 }}>
                       {deliveryState.label}
                     </div>
                   </div>
@@ -1774,6 +1774,7 @@ export default function SubmissionStudio({
               connectionError={statusConnectionError}
               available={deliveryState.available}
               hasObservations={deliveryState.hasObservations}
+              provisional={deliveryState.provisional}
               approved={deliveryState.approved}
               busy={isOptimizingAll}
               needsReview={preparationBlocked || !!editorialJob?.issue || editorialJob?.status === 'needs_review' || (isFullyOptimized && !deliveryState.approved)}

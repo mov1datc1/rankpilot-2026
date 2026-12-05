@@ -95,6 +95,44 @@ def _contested(label, conflict):
                    'personas distintas), con el dato o documento que lo acredite.')
 
 
+ROLE_FIELDS = {'leadPartner': 'el campo de socio líder', 'lead_partner': 'el campo de socio líder',
+               'teamMembers': 'el campo de equipo', 'team_members': 'el campo de equipo'}
+
+
+def role_conflicts(matter):
+    """Two versions of who leads or works on a mandate, as the extraction recorded them:
+    [(where, [literal alternatives])].
+
+    The reading of the source keeps, per field, the alternatives it could not reconcile
+    (extraction_issues). For the lead and team fields the case register resolves them by
+    recognising everyone named, which is the owner's answer to that case ("recognise the three
+    provisionally and ask for clarification in the Audit"). The clarification was left to a
+    question of the selection that the Audit writer restated without its two versions; on a
+    real case the Audit said that a leadership "needed the validation already raised" and no
+    part of the document asked it with what each version said."""
+    found = []
+    for issue in matter.get('extraction_issues') or []:
+        if not isinstance(issue, dict) or issue.get('kind') != 'conflicting' or issue.get('field') not in ROLE_FIELDS:
+            continue
+        versions = list(dict.fromkeys(' '.join(str(a or '').split()) for a in issue.get('alternatives') or [] if str(a or '').strip()))
+        if len(versions) >= 2 and not any(where == ROLE_FIELDS[issue['field']] for where, _ in found):
+            found.append((ROLE_FIELDS[issue['field']], versions))
+    return found
+
+
+def contradictory(matter):
+    """The record of this mandate gives incompatible information that the firm must clarify."""
+    return bool((matter or {}).get('contested_facts') or role_conflicts(matter or {}))
+
+
+def _roles(label, where, versions):
+    return (label + ': el expediente da ' + ('dos' if len(versions) == 2 else str(len(versions))) + ' versiones de quién lidera o integra el equipo del asunto (' + where + '): '
+            + ' y '.join('«' + _clean(v) + '»' for v in versions) + '. Indique, para cada abogado nombrado, su nivel de responsabilidad en este '
+            'asunto (liderazgo autónomo, coliderazgo, responsabilidad técnica sobre una parte definida, o integrante del equipo) y la parte '
+            'del trabajo que dirigió o ejecutó, con el documento o la comunicación que lo acredite. Hasta su respuesta se reconoce como '
+            'líderes a todos los nombrados.')
+
+
 def build(package, strategy=None):
     """The validations of the selected and reserve matters, in the order of the portfolio.
 
@@ -112,6 +150,8 @@ def build(package, strategy=None):
         label = _label(matter)
         for conflict in matter.get('contested_facts') or []:
             add('contested_fact', matter, _contested(label, conflict))
+        for where, versions in role_conflicts(matter):
+            add('role_conflict', matter, _roles(label, where, versions))
         for point in matter.get('points_to_clarify') or []:
             add('point_to_clarify', matter, label + ': el expediente contiene dos pasajes que no relaciona entre sí: «'
                 + _clean(point.get('quote_a')) + '» y «' + _clean(point.get('quote_b')) + '». Confirme cómo se relacionan (para un '
@@ -134,11 +174,25 @@ def actions(items):
     return [{'message': PREFIX + item['message'], 'kind': 'matters'} for item in items]
 
 
+def count(actions):
+    """How many of these questions are validations the application itself asks."""
+    return sum(1 for action in actions or [] if isinstance(action, dict) and str(action.get('message') or '').startswith(PREFIX))
+
+
+def keep(previous, current):
+    """The questions after a correction of the Audit: the validations the application asked
+    stay, word for word and first. They are the application's text, derived from facts of the
+    case, and a rewrite of the Audit's questions neither drops nor rewords nor adds one."""
+    owned = [action for action in previous or [] if isinstance(action, dict) and str(action.get('message') or '').startswith(PREFIX)]
+    rest = [action for action in current or [] if not (isinstance(action, dict) and str(action.get('message') or '').startswith(PREFIX))]
+    return owned + rest
+
+
 def heading(items):
-    """The delivery is provisional while a validation is pending."""
-    if not items:
+    """The delivery is provisional while a validation is pending. items: the validations, or their number."""
+    count = items if isinstance(items, int) else len(items or [])
+    if not count:
         return ''
-    count = len(items)
     return ('Entrega provisional: ' + (f'quedan {count} validaciones' if count != 1 else 'queda 1 validación')
             + ' de la firma antes de la versión definitiva (' + ('las ' + str(count) + ' primeras preguntas' if count != 1 else 'la primera pregunta')
             + '). No bloquean esta entrega; cada una dice qué confirmar y qué evidencia recuperaría.')

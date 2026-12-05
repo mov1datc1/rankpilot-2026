@@ -1,3 +1,4 @@
+import {availabilityLabel} from '@/lib/audit/pending-validations';
 export type EditorialNextAction={
   kind:'wait'|'answer'|'continue'|'download'|'review_changes'|'refresh';
   title:string;
@@ -6,7 +7,7 @@ export type EditorialNextAction={
 };
 
 /** Describe a real transition, not a promise that another click buys retries. */
-export function editorialNextAction(job:any,options:{sourceMatches?:boolean|null;canResume?:boolean;constructionPlanRecovery?:boolean;hasObservations?:boolean;documentsAvailable?:boolean;waitingForInput?:boolean;verifyingCorrections?:boolean}={}):EditorialNextAction {
+export function editorialNextAction(job:any,options:{sourceMatches?:boolean|null;canResume?:boolean;constructionPlanRecovery?:boolean;hasObservations?:boolean;provisional?:number;documentsAvailable?:boolean;waitingForInput?:boolean;verifyingCorrections?:boolean}={}):EditorialNextAction {
   const action=(kind:EditorialNextAction['kind'],title:string,description:string,automatic=false)=>({kind,title,description,automatic});
   if(options.sourceMatches===false)return action('review_changes','Revisa los cambios guardados',
     'Las fuentes cambiaron desde este intento. Revisa los datos actuales y prepara esa versión; los documentos anteriores todavía no incluyen estos cambios.');
@@ -19,7 +20,7 @@ export function editorialNextAction(job:any,options:{sourceMatches?:boolean|null
     return action('wait',job.status==='queued'?'Preparación en espera':'Preparación en curso',
       'El trabajo continuará automáticamente. Puedes cerrar esta pestaña y volver; no necesitas iniciar otro intento.',true);
   }
-  if(options.documentsAvailable===true)return action('download',`Documentos disponibles · ${options.hasObservations?'con observaciones':'sin observaciones'}`,options.hasObservations?'Abre «Descargar» para obtener el Submission y el Audit. Revisa las observaciones antes de presentarlos.':'Abre «Descargar» para obtener el Submission y el Audit. La revisión no dejó observaciones pendientes.');
+  if(options.documentsAvailable===true)return action('download',availabilityLabel(options.hasObservations===true,options.provisional || 0),options.hasObservations?'Abre «Descargar» para obtener el Submission y el Audit. Revisa las observaciones antes de presentarlos.':'Abre «Descargar» para obtener el Submission y el Audit. La revisión no dejó observaciones pendientes.');
   if(options.verifyingCorrections===true)return action('wait','Verificando las correcciones guardadas',
     'RankPilot revisará el Submission y el Audit ya corregidos y dejará los documentos disponibles. No necesitas pulsar ningún botón ni volver a cargar archivos; puedes cerrar esta pestaña y volver después.',true);
   // The last supervision may be the correction that preceded the question

@@ -754,6 +754,12 @@ def reconcile_next_actions(letter, package):
             actions.append({**action,'message':message});seen.add(message)
     letter['next_actions']=actions
     letter['next_steps']='\n'.join(f"{i+1}. {action['message']}" for i,action in enumerate(actions)) or 'No se identifican acciones adicionales con la información disponible.'
+    # v1.0.137: while a validation of the firm is pending the document says it is provisional.
+    # Stated here, where every path rebuilds the questions: until now only the first writing
+    # of the Audit printed it and a later correction of the Audit rebuilt the list without it.
+    from core import pending_validations
+    provisional=pending_validations.heading(pending_validations.count(actions))
+    if provisional:letter['next_steps']=provisional+'\n'+letter['next_steps']
     return letter
 
 def condense_audit_letter(state, letter, trace):
