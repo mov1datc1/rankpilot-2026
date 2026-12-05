@@ -1045,6 +1045,10 @@ def repair_letter(state):
         if value == fixed.get(key):
             continue
         seen.add(key);fixed[key]=value
+    # v1.0.137: the validations the application asks are its own text; a correction keeps them.
+    from core import pending_validations
+    if isinstance(fixed.get('next_actions'),list):
+        fixed['next_actions']=pending_validations.keep(state['letter'].get('next_actions'),fixed['next_actions'])
     fixed=reconcile_next_actions({**{key:fixed[key] for key in added if isinstance(fixed.get(key),str)},
                                   **Letter.model_validate(fixed).model_dump()},state['package'])
     # Repair additions are subject to the same executive-length contract as

@@ -155,7 +155,7 @@ class Matters(unittest.TestCase):
         self.assertEqual(sheet['clients'][0]['contested_facts'][0]['subject'], 'arbitral forum')
 
     def test_a_v1_register_stays_readable_but_a_new_generation_reads_conflicts(self):
-        self.assertEqual(case_register.VERSION, 'case-register-v3')
+        self.assertEqual(case_register.VERSION, 'case-register-v4')
         for version in ('case-register-v1', 'case-register-v2'):
             saved = {'version': version, 'method': 'model', 'clients': {}, 'matters': {'m1': {'leads': [], 'team': []}}, 'lawyers': {}}
             self.assertIs(case_register.current({'case_register': saved, 'matters': []}), saved)

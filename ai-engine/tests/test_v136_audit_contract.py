@@ -63,7 +63,7 @@ class TheApplicationPrintsTheDirectory(unittest.TestCase):
         self.assertIn('Delta Legal no figura entre las firmas clasificadas de esta tabla.', text)
         self.assertIn('Ana Ruiz Soto (Band 2, 12 años en el directorio)', text)
         self.assertIn('Categorías individuales que usa esta tabla: Band 1, Band 2, Associates to watch.', text)
-        self.assertIn('Competidores directos. Por banda de entrada: Beta (Band 2); Gamma (Band 2). Por banda inmediatamente superior: Alpha (Band 1).', text)
+        self.assertIn('Firmas de comparación. Referencias de la candidatura, banda de entrada: Beta (Band 2); Gamma (Band 2). Referencias de la candidatura, banda inmediatamente superior: Alpha (Band 1).', text)
         self.assertIn('reconocidos por el directorio en otras prácticas: Bruno Lima (Band 3 en Corporate/M&A).', text)
         self.assertNotIn('Ana Ruiz Soto (Band 2 en Tax)', text)
 
@@ -168,7 +168,7 @@ class TheConstructedAudit(unittest.TestCase):
         self.assertTrue(payload['table_facts_printed_by_the_application'])
         self.assertEqual(result['audit_build']['contract'], contract.VERSION)
         paths = [path for path, _, _ in audit.slot_texts(audit.slots(state), result['audit_build']['content'])]
-        for wanted in ('competitive_position/standing', 'competitive_position/contrasts/K01', 'portfolio/P01/assessment',
+        for wanted in ('competitive_position/standing', 'competitive_position/vertical/benchmarks/K01', 'portfolio/P01/assessment',
                        'gaps/0/gap', 'gaps/0/actions/0/action', 'gaps/1/actions/0/why'):
             self.assertIn(wanted, paths)
 

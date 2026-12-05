@@ -7,13 +7,16 @@ export { identity, isPlaceholder } from './placeholder';
  * the fact sheet and the Word renderer then use the same reading of who is who:
  * client names and the other names a source uses for them, leads and team,
  * titles as written, closing dates and explicit restrictions on public use. */
-export const CASE_REGISTER_VERSION = 'case-register-v3';
+export const CASE_REGISTER_VERSION = 'case-register-v4';
 /** v1.0.127: v2 reads material conflicts, so a v1 case is read again before its next
  * NEW generation; a v1 reading still renders saved documents and running jobs. */
 /** v1.0.134: v3 separates two incompatible versions of one fact from statements about different
  * facts (the nature of a proceeding and its institution), so a v2 case is read again before its
  * next NEW generation; v1 and v2 readings still render saved documents and running jobs. */
-export const READABLE_REGISTER_VERSIONS = ['case-register-v1', 'case-register-v2', CASE_REGISTER_VERSION];
+/** v1.0.137: v4 also reads the defined part of the work a matter record puts in a lawyer's hands by
+ * name (four levels of role instead of three), so a v3 case is read again before its next NEW
+ * generation; earlier readings still render saved documents and running jobs. */
+export const READABLE_REGISTER_VERSIONS = ['case-register-v1', 'case-register-v2', 'case-register-v3', CASE_REGISTER_VERSION];
 const readable = (register: any) => READABLE_REGISTER_VERSIONS.includes(register?.version);
 
 const MATTER_FIELDS = ['id','client','clientName','leadPartner','lead_partner','teamMembers','team_members','completionDate',

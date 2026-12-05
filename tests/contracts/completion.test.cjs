@@ -119,6 +119,18 @@ test('checkpointed completion never repeats strategy or audit, and caches the ap
  assert.equal(state.chambersData.review_checkpoint.lease_until,0);
  const again=await complete({checkpoint:true});assert.equal(again.status,200);assert.equal((await again.json()).cached,true);assert.equal(calls.length,1);
 });
+test('the final reviewer receives the development the Word was rendered from, not the copy saved before the last stage',async()=>{
+ reset();seedReview();const data=state.chambersData;const review=data.review_checkpoint.state;
+ const rewritten='Rewritten by the last stage: the pending tax appeal is the evidence of this practice.';
+ review.development={...review.development,c2:rewritten};
+ data.editorial_development={...review.development,c2:'Saved before the last stage.'};
+ data.review_checkpoint.input_hash=reviewInputHash(reviewPackage(state,data,data.matters));
+ assert.equal((await complete({checkpoint:true})).status,200);
+ const sent=calls.find(c=>c.url.endsWith('/verify-rendered-package')).payload.package;
+ assert.equal(sent.editorial_development.c2,rewritten);
+ assert.ok(sent.rendered_artifact.includes(rewritten));
+ assert.equal(state.chambersData.editorial_development.c2,rewritten);
+});
 test('final artifact lease blocks overlapping paid review calls',async()=>{
  reset();state.chambersData.review_checkpoint={input_hash:reviewInputHash(reviewPackage(state,state.chambersData,state.matters)),stage:'done',state:{},lease_until:Date.now()+300000};
  const result=await complete({checkpoint:true});assert.equal(result.status,202);assert.equal((await result.json()).pending,true);assert.equal(calls.length,0);

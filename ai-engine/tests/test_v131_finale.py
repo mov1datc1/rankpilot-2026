@@ -46,7 +46,7 @@ def fake(log):
             return {'argument': 'Ana runs the hardest audits.', 'submission_bio': 'Ana Ruiz Soto heads the practice.', 'proofs_used': ['P1']}, []
         if schema is finale.TeamProfiles:
             return {'profiles': [{'name': p['lawyer']['name'], 'submission_bio': 'Bruno Lima is an associate.'} for p in payload['lawyers']]}, []
-        if schema is finale.FinaleC2:
+        if issubclass(schema, finale.FinaleC2):
             return {'reconsideration': 'Controversy work.', 'c2': 'The coverage does not reflect our controversy work.'}, []
         raise AssertionError('no other call')
     return invoke
@@ -96,7 +96,7 @@ class Finale(unittest.TestCase):
         log = []
         def invoke(state, role, schema, task, payload):
             value, trace = fake(log)(state, role, schema, task, payload)
-            if schema is finale.FinaleC2 and 'correct_this' not in payload:
+            if issubclass(schema, finale.FinaleC2) and 'correct_this' not in payload:
                 value = {**value, 'c2': 'Our work is broad.\n\nIt supports a move up one band.'}
             return value, trace
         development, report = finale.build(self.state(), invoke)
@@ -157,9 +157,9 @@ class Finale(unittest.TestCase):
         log = []
         def invoke(state, role, schema, task, payload):
             value, trace = fake(log)(state, role, schema, task, payload)
-            if schema is finale.FinaleC2 and 'correct_this' not in payload:
+            if issubclass(schema, finale.FinaleC2) and 'correct_this' not in payload:
                 value = {**value, 'c2': 'Our controversy work is broad.\n\nTaken together, the record supports first-time recognition for the practice.'}
-            if schema is finale.FinaleC2 and 'correct_this' in payload:
+            if issubclass(schema, finale.FinaleC2) and 'correct_this' in payload:
                 value = {**value, 'c2': 'Our controversy work is broad.\n\nIts first-time coverage should reflect the audits Ana Ruiz Soto leads.'}
             return value, trace
         development, report = finale.build(self.state(), invoke)
@@ -211,23 +211,33 @@ class Graph(unittest.TestCase):
         return {'package': copy.deepcopy(PACKAGE), 'strategy': {'matters': [{'matter_id': m, 'disposition': 'core'} for m in ('m1', 'm2', 'm3', 'm4')]},
                 'development': copy.deepcopy(DEVELOPMENT), 'trace': [{'role': 'development'}], **extra}
 
-    def test_the_writer_node_writes_b9_and_c2_first_and_the_audit_reads_them(self):
+    def test_the_writer_node_writes_the_b9s_then_the_audit_then_c2(self):
+        # v1.0.137: until then C2 was written before the Audit and could not follow it.
         from unittest import mock
         from core import review_graph
         seen = {}
         def audit(state):
             seen['bio'] = state['development']['candidates'][0]['submission_bio']
-            return {'letter': {'leadership': 'ok'}, 'trace': list(state['trace']) + [{'role': 'writer'}], 'errors': []}
+            seen['c2'] = state['development']['c2']
+            return {'letter': {'leadership': 'ok', 'executive_assessment': 'El objetivo recomendado es Band 1.'},
+                    'trace': list(state['trace']) + [{'role': 'writer'}], 'errors': []}
         def invoke(state, role, schema, task, payload):
             value, _ = fake([])(state, role, schema, task, payload)
+            seen.setdefault('payloads', {})[schema.__name__] = payload
             return value, list(state.get('trace', [])) + [{'role': role, 'schema': schema.__name__}]
         with mock.patch.object(review_graph, 'writer', audit), mock.patch.object(finale, 'graph_invoke', invoke):
             result = review_graph.create_review_graph().invoke({**self.state(), 'operation': 'writer'})
-        self.assertEqual(seen['bio'], 'Ana Ruiz Soto heads the practice.')
+        self.assertEqual(seen['bio'], 'Ana Ruiz Soto heads the practice.')  # the Audit reads the final B9s
+        self.assertEqual(seen['c2'], 'old c2')                              # and C2 does not exist yet
         self.assertEqual(result['development']['finale_version'], finale.VERSION)
         self.assertEqual(result['development']['c2'], 'The coverage does not reflect our controversy work.')
-        self.assertEqual([t.get('schema') for t in result['trace'][1:4]].count('FinaleBio'), 1)
-        self.assertEqual(result['trace'][-1]['role'], 'writer')  # the Audit after the final stage, every call costed
+        order = [t.get('schema') or t['role'] for t in result['trace'][1:]]
+        self.assertEqual(order.count('FinaleBio'), 1)
+        self.assertLess(order.index('FinaleBio'), order.index('writer'))
+        self.assertEqual(order[-2:], ['writer', 'FinaleC2'])                # every call costed, C2 last
+        self.assertEqual(seen['payloads']['FinaleC2']['audit']['verdict'], 'El objetivo recomendado es Band 1.')
+        self.assertEqual(result['development']['c2_basis']['version'], finale.C2_VERSION)
+        self.assertEqual(result['finale_report']['calls'][-1], 'C2')
 
     def test_on_by_default_switchable_off_and_never_on_a_letter_repair_or_twice(self):
         import os

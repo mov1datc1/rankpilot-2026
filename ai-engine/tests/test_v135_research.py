@@ -78,7 +78,7 @@ class Consumers(unittest.TestCase):
         {'lawyer_name': 'Dario Mora', 'status': 'not_found', 'other_rankings': [{'practice': 'Tax', 'jurisdiction': 'Norland', 'category': 'Senior Statespeople', 'years_ranked': 12}]}],
         'firm_roster': [{'name': 'Bruno Lima Vega', 'practice': 'Dispute Resolution', 'jurisdiction': 'Norland', 'category': 'Band 1', 'department_head': False}],
         'market_context': {'status': 'table_and_universe', 'firm_in_table': False, 'firm_bands': [{'band': 'Band 1', 'firms': ['Alpha']}],
-                           'competitors': [{'name': 'Alpha', 'band': 'Band 1', 'comparison': 'entry band'}], 'individual_categories': ['Band 1', 'Associates to watch'],
+                           'competitors': [{'name': 'Alpha', 'band': 'Band 1', 'comparison': 'entry band', 'analysis': 'vertical'}], 'individual_categories': ['Band 1', 'Associates to watch'],
                            'individuals': [{'category': 'Band 1', 'lawyers': [{'name': 'X'}, {'name': 'Y'}]}], 'own_lawyers_in_table': [{'name': 'Ana Ruiz Soto', 'category': 'Band 2', 'years_ranked': 19}],
                            'source': {'guide': 'Latin America', 'edition': '2027', 'observed_practice': 'Public Law', 'observed_jurisdiction': 'Norland'}}}
     PACKAGE = {'firm_name': 'Delta Legal', 'matters': [{'id': 'm1', 'client': 'Omega Retail', 'leadPartner': 'Bruno Lima (Partner)', 'summary': 'Led by Bruno Lima.'},
@@ -94,7 +94,7 @@ class Consumers(unittest.TestCase):
         market = sheet['case']['market']
         self.assertEqual(market['individual_categories'], ['Band 1', 'Associates to watch'])
         self.assertEqual(market['ranked_lawyers'], [{'category': 'Band 1', 'count': 2}])
-        self.assertEqual(market['direct_competitors'], [{'name': 'Alpha', 'band': 'Band 1', 'comparison': 'entry band'}])
+        self.assertEqual(market['direct_competitors'], [{'name': 'Alpha', 'band': 'Band 1', 'comparison': 'entry band', 'analysis': 'vertical'}])
         self.assertEqual(market['table'], 'Latin America 2027 Public Law Norland')
         self.assertEqual(sheet['case']['firm_roster_official'], [{'name': 'Bruno Lima Vega', 'practice': 'Dispute Resolution', 'category': 'Band 1'}])
         self.assertIn('none of\nthem is ever asked of the firm', fact_sheet.RULE)

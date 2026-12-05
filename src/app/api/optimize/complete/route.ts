@@ -138,9 +138,13 @@ export async function POST(request: NextRequest) {
           // Repair first; the changed exact DOCX pair still needs the full judge.
           finalReview={success:false,verification_gate:'unapplied_editorial_correction',judge:{passed:false,defects:unrepaired},trace:[]};
         } else {
+          // v1.0.137: the reviewer receives the development this Word was rendered from (data).
+          // The last writing stage rewrites B9 and C2 after the development was saved, so the
+          // saved copy (previous) is older: with it the first review of every case failed in
+          // seconds («expected output field absent from exact artifact») and spent a retry.
           const finalResponse=await engineFetch(`${process.env.PYTHON_API_URL || 'http://127.0.0.1:8000'}/verify-rendered-package`,{
             method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(remaining()),
-            body:JSON.stringify({package:{...reviewPackage(submission,previous,matters),field_review_receipts:review.field_review_receipts || [],judge_receipts:previous.final_artifact_review?.judge?.judge_receipts || [],ranking_verification:review.ranking_verification,rendered_artifact:rendered,rendered_audit:renderedAudit,rendered_candidate_bios:renderedCandidateBios},strategy:review.strategy,letter:review.letter,allow_repair:false,output_recovery:body.outputRecovery===true})
+            body:JSON.stringify({package:{...reviewPackage(submission,data,matters),field_review_receipts:review.field_review_receipts || [],judge_receipts:previous.final_artifact_review?.judge?.judge_receipts || [],ranking_verification:review.ranking_verification,rendered_artifact:rendered,rendered_audit:renderedAudit,rendered_candidate_bios:renderedCandidateBios},strategy:review.strategy,letter:review.letter,allow_repair:false,output_recovery:body.outputRecovery===true})
           });
           finalReview=await finalResponse.json();
           receivedTrace=finalReview.trace || null;

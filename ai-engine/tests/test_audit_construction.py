@@ -112,7 +112,10 @@ class AuditConstructionTests(unittest.TestCase):
                     if o['id'].startswith('personal_audit:')]
         owned = [item['obligation_id'] for person in plan['people'] for item in person['contributions'].values()]
         self.assertEqual(owned, expected)
-        self.assertEqual(letter['leadership'].count('\n' + audit.LINE), len(expected))
+        # v1.0.137: each person also has the application's line with the four levels of role.
+        levels = letter['leadership'].count('\n' + audit.LINE + audit.ROLE_LABEL)
+        self.assertEqual(levels, len(plan['people']))
+        self.assertEqual(letter['leadership'].count('\n' + audit.LINE) - levels, len(expected))
         core = [d['matter_id'] for d in state['strategy']['matters'] if d['disposition'] == 'core']
         numbered = [line for line in letter['portfolio'].splitlines()]
         self.assertEqual([line.split('.')[0] for line in numbered], [str(i + 1) for i in range(len(core))])

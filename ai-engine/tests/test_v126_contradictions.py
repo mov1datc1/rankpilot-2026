@@ -46,8 +46,9 @@ class AuditHasRoomForThePeerContrasts(unittest.TestCase):
         self.assertEqual(ac.word_limit({'package': {}}), ac.WORD_LIMIT)
 
     def test_writers_are_told_about_the_peer_allowance(self):
-        self.assertIn('one required slot per direct competitor', ac.TASK)
-        self.assertIn('Never\nreproduce a profile without drawing the contrast', ac.TASK)
+        self.assertIn('TWO ANALYSES, TWO QUESTIONS', ac.TASK)
+        self.assertIn('benchmarks: one\nrequired slot per firm', ac.TASK)
+        self.assertIn('Never reproduce a profile without drawing the conclusion', ac.TASK)
         self.assertIn('plus about 60\nwords for each retrieved peer profile', audit_decisions.WRITING_TASK)
 
 

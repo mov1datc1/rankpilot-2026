@@ -21,7 +21,7 @@ from core.grounding import factual_issues
 from core.source_aliases import grounded_spelling_alias
 from core.role_evidence import ACTOR_INSTRUCTION
 from core import norm
-from core.outcome_qualification import OutcomeQualification, grounded_outcome_qualification, outcome_claim_scope
+from core.outcome_qualification import OutcomeQualification, grounded_outcome_qualification, outcome_claim_scope, withhold_ungrounded
 from core.register_review import RegisterCheck, register_rows, register_defects, register_output_limit, register_verdict_contract
 from core.selection_contract import selection_contract, project_selection
 from core.editorial_development import develop, development_errors, literal_quote, bind_quote, NARRATIVE_SOURCE_FIELDS
@@ -521,6 +521,10 @@ def invoke_role(state, role, schema, instruction, payload):
             from core.register_review import nonasserted_sector_advisories
             value,notes=nonasserted_sector_advisories(value,package)
             if notes:trace[-1]['diagnostic_advisories']=notes
+            # v1.0.137: an unsupported repair permission is withheld; the verdict stands.
+            value,withheld=withhold_ungrounded(value,state.get('binding_package') or payload.get('package') or package,
+                {'development':payload.get('development') or package.get('editorial_development'),'letter':payload.get('letter',{})})
+            if withheld:trace[-1]['withheld_permissions']=withheld
         parsed=schema.model_validate(value)
         if role=='editor':
             from core.diagnostic_repair import validate_diagnostic_bindings
@@ -750,6 +754,12 @@ def reconcile_next_actions(letter, package):
             actions.append({**action,'message':message});seen.add(message)
     letter['next_actions']=actions
     letter['next_steps']='\n'.join(f"{i+1}. {action['message']}" for i,action in enumerate(actions)) or 'No se identifican acciones adicionales con la información disponible.'
+    # v1.0.137: while a validation of the firm is pending the document says it is provisional.
+    # Stated here, where every path rebuilds the questions: until now only the first writing
+    # of the Audit printed it and a later correction of the Audit rebuilt the list without it.
+    from core import pending_validations
+    provisional=pending_validations.heading(pending_validations.count(actions))
+    if provisional:letter['next_steps']=provisional+'\n'+letter['next_steps']
     return letter
 
 def condense_audit_letter(state, letter, trace):
@@ -892,9 +902,10 @@ def editor(state):
     # Keep count faults with the same source review's other findings so one
     # bounded correction can fix the full batch rather than buying extra rounds.
     verdict.setdefault('defects', []).extend(count_defects)
-    for defect in verdict.get('defects',[]):
-        if defect.get('conflict_resolution')=='qualify_disputed_outcome' and not grounded_outcome_qualification(defect,state['package'],{'development':state.get('development') or state['package'].get('editorial_development'),'letter':state.get('letter',{})}):
-            raise _review_failure('review diagnostic not grounded: outcome qualification lacks distinct same-record source evidence or an exact artifact claim',trace)
+    # v1.0.137: one rule for an unsupported outcome qualification (outcome_qualification.withhold_ungrounded):
+    # the finding stays as a conflict the firm confirms; it no longer invalidates the verdict.
+    verdict,withheld=withhold_ungrounded(verdict,state['package'],{'development':state.get('development') or state['package'].get('editorial_development'),'letter':state.get('letter',{})})
+    if withheld and trace:trace[-1]['withheld_permissions']=list(trace[-1].get('withheld_permissions') or [])+withheld
     try:
         pkg = state['package']
         if isinstance(verdict.get('register_checks'), dict):
@@ -1319,13 +1330,24 @@ def create_review_graph():
     def write_audit(state):
         # v1.0.131: B9 and C2 are written last, from the finished case, before the
         # Audit that must argue the same B9s (core/finale.py; RANKPILOT_FINALE).
+        # v1.0.137: the diagnosis precedes the argument. The B9s are still written before the
+        # Audit; C2 is written after it, from its conclusions (finale.after_audit), inside
+        # the seconds the Audit leaves reserved for that one call.
         from core import finale
-        if not finale.due(state):
-            return writer(state)
-        state=finale.before_audit(state)
-        result=writer(state)
-        return {**result,'development':state['development'],'finale_report':state['finale_report'],
-                'trace':result.get('trace',state['trace'])}
+        wrote_bios=finale.due(state)
+        if wrote_bios:state=finale.before_audit(state)
+        owned=finale.enabled() and bool((state.get('development') or {}).get('finale_version'))
+        deadline=state.get('stage_deadline')
+        result=writer({**state,'stage_deadline':deadline-finale.C2_SECONDS} if owned and deadline else state)
+        merged={**state,**result}
+        wrote_c2=owned and bool(result.get('letter')) and finale.c2_due(merged)
+        if wrote_c2:
+            merged=finale.after_audit(merged)
+            if merged.get('c2_error'):
+                result={**result,'errors':list(result.get('errors') or [])+[merged['c2_error']],'writer_validated':False}
+        if not (wrote_bios or wrote_c2):return result
+        return {**result,'development':merged['development'],'finale_report':merged.get('finale_report') or {},
+                'trace':merged.get('trace',result.get('trace',state.get('trace',[])))}
     for name,fn in [('register',register_gate),('strategy',select_or_reuse),('selection',selection_gate),('selection_review',selection_review),('case',prepare_case),('development',develop),('writer',write_audit),('editor',editor),('release',release_gate)]:g.add_node(name,observed(name,fn))
     def audit_repair(state):
         # Direct graph execution must carry the current judge's diagnosis into

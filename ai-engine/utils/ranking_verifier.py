@@ -221,11 +221,33 @@ def verify_ranking_claim(package, previous=None):
         other=[r for r in record['rankings'] if not scoped(r)]
         if here and here[0].get('years_ranked') and not person.get('years_ranked'):person['years_ranked']=here[0]['years_ranked']
         if record.get('first_year'):person['ranked_since']=record['first_year']
+        if record.get('continuous') is not None:person['ranked_continuously']=bool(record['continuous'])
         if other:person['other_rankings']=[{k:r.get(k) for k in ('practice','jurisdiction','category','years_ranked')} for r in other]
         person['official_name']=record.get('name')
+    recognition_years(result)
     roster=next((p['firm_roster'] for p in result['profile_research'].get('profiles',[]) if p.get('firm_roster')),[])
     if roster:result['firm_roster']=roster
     result.update(research_scope=scope_key,research_execution='retrieved_table_and_profiles')
+    return result
+
+
+def recognition_years(result):
+    """v1.0.137: the years in which the directory has ranked the firm and each direct competitor
+    in this table, as their official profiles list them. Years of recognition, never years in
+    a band: the source publishes no band for a past year."""
+    context=result.get('market_context') or {}
+    by_name={}
+    for profile in (result.get('profile_research') or {}).get('profiles') or []:
+        subject=profile.get('subject') or {}
+        if subject.get('kind') in ('firm','competitor') and isinstance(profile.get('recognition'),dict) and profile['recognition']:
+            by_name[(subject.get('kind'),normalize(subject.get('name')))]=profile['recognition']
+    for peer in context.get('competitors') or []:
+        found=by_name.get(('competitor',normalize(peer.get('name'))))
+        if found:peer['recognition']=found
+    own=by_name.get(('firm',normalize(result.get('firm_name'))))
+    if own:context['firm_recognition']=own
+    if by_name or any(p.get('years_ranked') for p in result.get('individuals') or []):
+        context['band_history']='not_published'
     return result
 
 

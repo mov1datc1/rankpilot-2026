@@ -34,6 +34,6 @@ test('documents with only a research finding are delivered, not rewritten and no
 });
 
 test('the register is v3 and the earlier readings stay readable',()=>{
-  assert.equal(reg.CASE_REGISTER_VERSION,'case-register-v3');
-  assert.deepEqual(reg.READABLE_REGISTER_VERSIONS,['case-register-v1','case-register-v2','case-register-v3']);
+  assert.equal(reg.CASE_REGISTER_VERSION,'case-register-v4');
+  assert.deepEqual(reg.READABLE_REGISTER_VERSIONS,['case-register-v1','case-register-v2','case-register-v3','case-register-v4']);
 });

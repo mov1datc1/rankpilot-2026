@@ -14,18 +14,38 @@ import httpx
 # and lists the firm's other ranked lawyers. v1 read the page and kept only the ranking of the
 # one practice researched; a lawyer ranked in another practice came back "unresolved" and the
 # Audit called that lawyer insufficiently documented.
-VERSION = 'official-profile-evidence-v2'
+# v3 (v1.0.137): the official profile lists the YEARS in which a lawyer or a department was
+# ranked, never the band of each year. Those years are read for the departments too (they
+# were downloaded and discarded) and are kept as what they are: years of recognition in the
+# directory. The owner's rule: total years of recognition are not years in a specific band,
+# which can be stated only with historical evidence of the band of each year.
+VERSION = 'official-profile-evidence-v3'
+
+
+def recognition(entries, count=None):
+    """The years of recognition a profile lists: how many, since when and whether without a
+    gap. The source gives no band for any of those years."""
+    years = sorted({int(h['year'] if isinstance(h, dict) else h) for h in entries or []
+                    if str((h.get('year') if isinstance(h, dict) else h) or '').isdigit()})
+    if not years:
+        return {}
+    return {'years_ranked': count or len(years), 'first_year': years[0], 'last_year': years[-1],
+            'continuous': years[-1] - years[0] + 1 == len(years), 'band_of_each_year': 'not_published'}
 
 
 def person_record(item):
     """Everything the official profile states about this lawyer's recognition."""
-    years = sorted({int(h['year']) for h in item.get('rankedHistory') or [] if isinstance(h, dict) and str(h.get('year') or '').isdigit()})
+    history = [h for h in item.get('rankedHistory') or [] if isinstance(h, dict)]
+    years = sorted({int(h['year']) for h in history if str(h.get('year') or '').isdigit()})
     rankings = [{'practice': r.get('practiceAreaName'), 'jurisdiction': r.get('locationName'),
                  'category': r.get('rankDescription') or r.get('rankName'), 'years_ranked': r.get('rankedYearsCount'),
                  'department_ranked': r.get('isDepartmentRanked'), 'guide': r.get('publicationTypeName')}
                 for r in item.get('rankings') or [] if isinstance(r, dict) and r.get('practiceAreaName')]
     return {'name': item.get('fullName'), 'firm': item.get('organisationName'), 'years_ranked': item.get('rankedYearsCount'),
-            'first_year': years[0] if years else None, 'last_year': years[-1] if years else None, 'rankings': rankings}
+            'first_year': years[0] if years else None, 'last_year': years[-1] if years else None, 'rankings': rankings,
+            # One guide only: the years of two guides are not one uninterrupted series.
+            **({'continuous': years[-1] - years[0] + 1 == len(years)} if years and len({h.get('groupId') for h in history}) == 1 else {}),
+            'band_of_each_year': 'not_published'}
 
 
 def firm_roster(data):
@@ -140,7 +160,8 @@ def parse_profile(document,url,subject,practice,country,edition):
             'practice_area':practice,'jurisdiction':country,'edition':item['latestPublication']['year'],
             'observed_name':item.get('fullName') if individual else item.get('organisationParentName'),
             'observed_band':rankings[0].get('rankDescription') or rankings[0].get('rankName') if individual else (item.get('ranks') or [{}])[0].get('rankName'),
-            **({'person':person_record(item),'firm_roster':firm_roster(data),'years_ranked':rankings[0].get('rankedYearsCount')} if individual else {}),
+            **({'person':person_record(item),'firm_roster':firm_roster(data),'years_ranked':rankings[0].get('rankedYearsCount')} if individual
+               else ({'recognition':recognition(item.get('rankedYears'))} if recognition(item.get('rankedYears')) else {})),
             'commentary':commentary,'limitations':['Profile observations are external context, not evidence of work in the uploaded submission. Years ranked do not establish historical band movement. Firm-provided biographies are excluded.']}
 
 

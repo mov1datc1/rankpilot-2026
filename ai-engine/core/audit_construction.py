@@ -19,7 +19,7 @@ import time
 import unicodedata
 from collections import OrderedDict
 from hashlib import sha256
-from typing import List
+from typing import List, Literal
 from pydantic import ConfigDict, Field, create_model
 
 VERSION = 'audit-construction-v1'
@@ -36,6 +36,7 @@ REVIEW_SECONDS, REPAIR_SECONDS, RECHECK_SECONDS = 75, 90, 60
 
 from core import norm as _norm
 from core import audit_contract as contract
+from core import pending_validations
 
 TASK = '''Write the internal executive Audit in Spanish from the CURRENT shared
 decisions, the current Submission prose and the literal source anchors supplied.
@@ -62,20 +63,45 @@ qualitative criteria and no invented scores. Preserve the supplied target or exp
 a proposed change. The comparison with competitors belongs in competitive_position.
 competitive_position: the application prints, above your text, what the official table
 states (the firms of each band, the place of the firm, its ranked lawyers, the
-individual categories, the direct competitors and why they are the comparison). Do
-not restate those facts: analyse them. standing (about 90 words): what that position
-means for the objective (a lawyer ranked for years in a table where the firm is not
-ranked, a firm ranked without ranked individuals, lawyers recognised in other
-practices) and how the position has evolved where the research states it. contrasts:
-one required slot per direct competitor (maximum 45 words each): a capability its
-official commentary names and what THIS portfolio shows or lacks on it. Never
-reproduce a profile without drawing the contrast, never compare by team size, value
-or number of mandates alone, and never say a retrieved commentary does not permit a
-comparison. conclusion (about 90 words): where this practice is stronger than its
-direct competitors, where a competitor is stronger, and the differentiation the
-retrieved information opens. A conclusion never goes beyond what was retrieved, and an
-absence of public evidence is never a lack of capability. Never write that the
-comparison or the public information is limited and never describe a search. When the
+individual categories, the comparison firms with their years of recognition and
+their ranked lawyers). Do not restate those facts: analyse them. standing (about 70
+words): what that position means for the objective (a lawyer ranked for years in a
+table where the firm is not ranked, a firm ranked without ranked individuals,
+lawyers recognised in other practices).
+TWO ANALYSES, TWO QUESTIONS (contrast_slots gives each comparison firm its analysis).
+horizontal - the firms of the firm's own band, its direct competitors. The question:
+what DIFFERENTIATES this practice from each of them. peers: one required slot per
+firm: an element of differentiation of THIS practice against what the official
+commentary credits that firm with (a kind of mandate, of client, of forum, a lawyer
+the directory recognises), naming the mandate or the lawyer that shows it; where
+that firm is credited with a level this portfolio does not reach, say so as a level.
+differentiation: the elements of differentiation against the band as a whole and
+where a direct competitor is stronger.
+vertical - the firms of the band the firm is a candidate for, its benchmarks. The
+question is another one: does the EVIDENCE of this filing support a candidacy for
+that band. Assess EQUIVALENCE in sophistication, complexity, commercial relevance
+and institutional depth, never identity of the services offered: a mandate of this
+portfolio can show the level of a benchmark in a different service, and a
+specialisation that a benchmark offers and this practice does not is not by itself a
+weakness nor a reason to recommend seeking that kind of work. benchmarks: one
+required slot per firm: the LEVEL its official commentary credits it with (the kind
+of client, of forum, of transaction or dispute, the scale) and the mandate or lawyer
+of THIS portfolio that shows an equivalent level, or that the record does not yet
+document one and what evidence would. equivalence: the four dimensions, each with
+its support (supported, partly_supported, not_yet_documented: never "absent", an
+absence of evidence is not an absence of capability) and one sentence naming the
+mandates or lawyers that carry it. candidacy: whether the evidence supports the
+candidacy, in which dimensions it is equivalent and what would document the rest.
+Never reproduce a profile without drawing the conclusion, never compare by team
+size, value or number of mandates alone, and never say a retrieved commentary does
+not permit a comparison. No conclusion goes beyond what was retrieved. Never write
+that the comparison or the public information is limited and never describe a search.
+YEARS: years_ranked, ranked_since and the years printed by the application are years
+of recognition in the directory, in ANY band or category: the source publishes no
+band for a past year. Never write that a lawyer or a firm has held, kept or been in
+its current band or category for those years or since that year ("Band 3 desde
+2018", "mantiene Band 1 desde hace 12 años"): write the years as years in the
+directory, or do not restate them. When the
 application supplies no table (fact_sheet case.market is absent), standing names in
 one sentence the concrete source that could not be read as a material limitation of
 this analysis, and no categorical comparative conclusion is drawn.
@@ -94,7 +120,9 @@ written description is never a weak credential. It is solid only when nothing ma
 is missing: when your assessment, a question to the firm or a temporal finding names
 something the record does not state for this mandate (its mechanism, its milestones,
 its result, who did what, its activity in the research period), it is
-under_documented and to_document names that information. to_document names the specific
+under_documented and to_document names that information. A mandate whose record gives
+two versions of one fact (validations_asked_by_the_application) is printed by the
+application as contradictory information to clarify, whatever you rate. to_document names the specific
 information that would turn the mandate into a stronger credential (the legal problem
 and the mechanism, who led and who did what, the result, the milestones of the
 period); empty string when the evidence is solid. The application prints the number
@@ -111,7 +139,10 @@ proposal as the entry or consolidation it is, never as a calibrated certainty. T
 application prints a decision not to propose a category yet as «ninguna en este
 ciclo»: never write "Category pending" or "categoría pendiente". Do not restate the nomination or category; the application
 prints them with any pending criterion. contributions has one required slot per
-personally attributed mandate used in that person's CURRENT B9: ONE compact
+personally attributed mandate used in that person's CURRENT B9 (the application prints
+above them, for each person, the four levels of role the record documents: autonomous
+leadership, co-leadership, specialised technical responsibility and team membership;
+argue from those levels and never upgrade one): ONE compact
 sentence (maximum 40 words) stating the person's role exactly as sourced (líder
 del asunto, colíder, integrante del equipo) and, as a separate clause, what the
 firm did and the achieved result or actual pending stage of THAT mandate
@@ -137,16 +168,37 @@ or quantity with its concept, and ongoing/completed status), ending with the
 concrete reason the selected matter was preferred and what would change that
 decision. Never write menor
 escala, mayor escala or an unqualified hierarchy. other_reserves is one
-sentence on the remaining reserves, or an empty string. exclusions (maximum 240
-words) names every excluded matter, alone or in a named group, with its actual reason, distinguishing practice relevance, represented
-client side, strategic thesis and genuinely missing evidence; empty when no
-matter is excluded. A reserve can have sufficient evidence and lose on
-comparative value.
+sentence on the remaining reserves, or an empty string. exclusions has one required
+slot per excluded matter (an empty string when no matter is excluded). reason (within
+its maximum) gives its actual reason, distinguishing practice relevance, represented
+client side, strategic thesis and genuinely missing evidence. situation classifies it:
+not_relevant ONLY when the record itself states what the work was and that work is
+outside this practice or adds nothing to it; potential when the record points to work
+of this practice, or does not say enough to rule it out, and the evidence must be
+developed; contradictory when the record gives incompatible information about the
+mandate that must be clarified. An absence of evidence is never an absence of relevant
+work: a matter whose component of this practice is merely not documented is potential,
+never not_relevant, and its reason never says that it adds no credential. question
+(required unless not_relevant; an empty string then) is ONE concrete question to the
+firm aimed at identifying and developing the component of this practice in that
+mandate (who retained the firm, what legal work of this practice was done, by whom,
+with what result), so that the exclusion can be reconsidered; it is not repeated in
+next_actions. The application prints the situation and, for a potential or
+contradictory matter, that its exclusion is provisional: never write that such a
+matter "se excluye" as a closed decision. reserve_evidence has one required slot per
+reserve matter (reserve_slots): the state of ITS record (solid, under_documented, weak),
+independent of why it lost the comparison, and what would let it be reconsidered; the
+application prints it, and prints a reserve whose record gives two versions of a fact as
+contradictory. A reserve can have sufficient evidence and
+lose on comparative value.
 Every slot states its own maximum word count, computed so the whole Audit stays
 within the executive limit: respect it strictly, prioritising decisive facts.
 gaps (two to five) is the gap analysis: what separates the objective from what this
-filing shows today. Each gap sets what the target band, the table or a named direct
-competitor shows against what this portfolio and these lawyers show, states its basis
+filing shows today. Each gap sets what the target band or the table shows, as a level
+(sophistication, complexity, commercial relevance, institutional depth, individual
+recognition), against what this portfolio and these lawyers show; a service that a
+competitor offers and this practice does not is not by itself a gap, and no action
+recommends seeking a kind of work because a competitor has it. Each gap states its basis
 (fact, inference or hypothesis) and carries the actions that close it. A date, a status or another fact the firm has not
 supplied is a question (next_actions), never a gap, and an action is a decision or a
 piece of work, never a request for information: what the firm must tell us is asked
@@ -166,7 +218,20 @@ action that contradicts another section. consolidation (zero to three) holds the
 actions that consolidate or defend a recognition the directory already gives the firm
 or one of its lawyers; empty when there is none. The application assembles the
 roadmap from these actions, by horizon.
-next_actions (at most eight) are the questions to the firm: only what the firm alone
+selection_questions has one required slot per question the selection left for the firm
+that the application does not ask itself: state each in Spanish. The application prints
+them among the questions to the firm, so never repeat them in next_actions and never write
+that a validation "has already been raised" unless it is one of these or one of
+validations_asked_by_the_application.
+inconsistencies lists EVERY inconsistency of the firm's own record that this Audit states
+in any of its sections (a leadership the record assigns in two ways, a client it names in
+two ways, a status or a date that does not fit) and that is not already among
+validations_asked_by_the_application: before returning, read your own text and list each
+one with its competing versions and its question. The application prints them as
+questions after its own validations. Whenever a section says that something of the record
+"requires clarification", "must be confirmed" or is "incompatible", that statement has its
+entry here; empty only when the Audit states none.
+next_actions (at most the number its schema states) are the questions to the firm: only what the firm alone
 holds, each naming the information needed and what its answer would change, with its
 Studio destination; missing optional information never blocks delivery. Do not
 reproduce private contact details. Order them by strategic impact; ONE question per
@@ -176,10 +241,12 @@ Submission, the sources or the research already answer:
 - a matter whose activity in the research period is not dated: not a date only,
   but what legal work was done in the period, which milestones were reached and
   what the team contributed;
-- fact_sheet contested_facts and points_to_clarify: ONE question per matter that
-  names what to confirm (for a proceeding: its legal nature and basis, the
-  institution that administers it and its legal seat) and never proposes removing
-  what the firm wrote;
+- validations_asked_by_the_application lists the discrepancies of the firm's own record
+  (two versions of one fact, passages the record does not relate, a datum marked
+  confidential inside a publishable matter). The application asks each of them itself, at
+  the head of the questions, with the evidence to recover: NEVER ask about them again in
+  next_actions, never state either version as a fact anywhere in the Audit, and never
+  propose removing what the firm wrote. Your questions are the other ones;
 - for each presented lawyer whose proofs are work of the team, the lawyer who led
   the mandates included: that lawyer's specific contribution to the named mandates;
 - for a matter whose narrative says little about the legal work: the legal
@@ -401,9 +468,41 @@ def slots(state):
                 'incremental_contribution': comparison.get('incremental_contribution', '')}
     core = [d['matter_id'] for d in strategy.get('matters', []) if d.get('disposition') == 'core']
     portfolio = OrderedDict((f'P{i+1:02d}', {'matter_id': mid, 'client': name(mid)}) for i, mid in enumerate(core))
+    # v1.0.137: one slot per excluded matter, so that each has its situation and its question.
+    excluded = [d['matter_id'] for d in strategy.get('matters', []) if d.get('disposition') == 'excluded' and d.get('matter_id') in register]
+    exclusions = OrderedDict((f'X{i+1:02d}', {'matter_id': mid, 'client': name(mid)}) for i, mid in enumerate(excluded))
+    # v1.0.137: one slot per reserve matter for the state of its record.
+    held = [d['matter_id'] for d in strategy.get('matters', []) if d.get('disposition') == 'reserve' and d.get('matter_id') in register]
+    reserves = OrderedDict((f'R{i+1:02d}', {'matter_id': mid, 'client': name(mid)}) for i, mid in enumerate(held))
     contrasts = contract.contrast_slots(state)
+    validations = pending_validations.build(package, strategy)
     return {'portfolio': portfolio, 'people': people, 'leaders': leaders, 'comparisons': comparisons,
-            'contrasts': contrasts, 'peers': [item['name'] for item in contrasts.values()]}
+            'contrasts': contrasts, 'peers': [item['name'] for item in contrasts.values()], 'exclusions': exclusions, 'reserves': reserves,
+            'selection_questions': carried_questions(package, strategy, validations, excluded),
+            'validations': len(validations)}
+
+
+def carried_questions(package, strategy, validations, excluded):
+    """The questions the selection left for the firm that nothing else asks (v1.0.137).
+
+    The selection writes its questions to the firm (strategy pending_questions) and until now
+    they only travelled to the Audit writer as context: on a real case the Audit wrote that
+    the leadership of a reserve mandate needed "the validation already raised" and no part of
+    the document raised it. A question about a mandate the application already asks about (a
+    validation) or that has its own exclusion slot is covered there; every other one gets a
+    required slot of the Audit."""
+    asked = {item['matter_id'] for item in validations} | set(excluded)
+    slots = OrderedDict()
+    for question in (strategy or {}).get('pending_questions') or []:
+        text = ' '.join(str(question or '').split())
+        if not text:
+            continue
+        named = [m.get('id') for m in package.get('matters', [])
+                 if any(len(n) >= 4 and _fold(n) in _fold(text) for n in {_label(m), str(m.get('client_name') or '')} if n)]
+        if named and all(mid in asked for mid in named):
+            continue
+        slots[f'S{len(slots)+1:02d}'] = {'question': text, 'matter_ids': named}
+    return slots
 
 
 def peer_profiles(state):
@@ -412,8 +511,14 @@ def peer_profiles(state):
 
 
 def word_limit(state):
-    """The Audit cap grows with the competitor contrasts it must contain."""
-    return WORD_LIMIT + 60 * len(peer_profiles(state))
+    """The Audit cap grows with the competitor contrasts it must contain and with the register
+    of years and benches the application prints (v1.0.137), which is not prose of the Audit."""
+    return WORD_LIMIT + 60 * len(peer_profiles(state)) + contract.register_words(state)
+
+
+def question_limit(plan):
+    """The questions the writer may add to the validations the application asks itself."""
+    return max(3, contract.MAX_QUESTIONS - int(plan.get('validations') or 0) - len(plan.get('selection_questions') or {}))
 
 
 def executive_words(plan):
@@ -442,6 +547,7 @@ def budgets(plan):
             'contribution': max(12, min(40, 450 // max(contributions, 1))),
             'leader': max(30, min(60, 300 // max(len(plan['leaders']), 1))),
             'comparison': max(35, min(80, 500 // max(len(plan['comparisons']), 1))),
+            'exclusion': max(25, min(55, 360 // max(len(plan.get('exclusions') or {}), 1))),
             'contrast': max(30, min(45, 320 // max(len(plan.get('contrasts') or {}), 1)))}
 
 
@@ -474,19 +580,50 @@ def letter_schema(plan):
             + ((' The directory lists this lawyer of the firm as "' + str(item.get('official_name') or item['name']) + '" (the same person). Official directory rankings of this lawyer, to be stated: ' + '; '.join(
                 f"{r.get('category')} in {r.get('practice')} ({r.get('jurisdiction')})" for r in item['official_rankings']) + '.') if item.get('official_rankings') else ''), 650)
             for key, item in plan['leaders'].items()}), ...)
-    gaps = {'other_reserves': (str, Field(max_length=500, description='One Spanish sentence on reserves without an individual comparison; empty string if none.')),
-            'exclusions': (str, Field(max_length=2400, description='Every excluded matter, alone or in a named group, with its actual reason, in Spanish (maximum 240 words); empty string when nothing is excluded.'))}
+    gaps = {'other_reserves': (str, Field(max_length=500, description='One Spanish sentence on reserves without an individual comparison; empty string if none.'))}
+    if plan.get('exclusions'):
+        gaps['exclusions'] = (_strict('AuditExclusions', {key: (_strict('AuditExclusion_' + key, {
+            'reason': _text(f"Why {item['client']} is left out, in Spanish (maximum {words['exclusion']} words): its actual reason from the strategy rationale and the record. Never «se excluye» as a closed decision unless the situation is not_relevant.", words['exclusion'] * 11),
+            'situation': (Literal['potential', 'contradictory', 'not_relevant'], Field(description='not_relevant: the record itself states what the work was and it is outside this practice or adds nothing to it. potential: the record points to work of this practice, or does not say enough to rule it out; an absence of evidence is not an absence of relevant work. contradictory: the record gives incompatible information about the mandate.')),
+            'question': (str, Field(max_length=420, description='ONE concrete question to the firm, in Spanish (maximum 35 words), that would identify and develop the component of this practice in the mandate so that the exclusion can be reconsidered; empty string only when the situation is not_relevant.'))}), ...)
+            for key, item in plan['exclusions'].items()}), ...)
+    else:
+        gaps['exclusions'] = (str, Field(max_length=2400, description='Empty string: no matter is excluded.'))
+    if plan.get('reserves'):
+        gaps['reserve_evidence'] = (_strict('AuditReserveEvidence', {key: (_strict('AuditReserve_' + key, {
+            'evidence': (Literal['solid', 'under_documented', 'weak'], Field(description=f"The state of the record of reserve {item['client']}, independent of why it lost the comparison. solid: the record shows the legal problem, the work and the result or stage. under_documented: a mandate with potential whose legal work, leadership, individual responsibilities or result the record does not state well enough. weak: the mandate itself adds little to this practice.")),
+            'to_document': (str, Field(max_length=300, description='The specific information that would let this reserve be reconsidered, in Spanish (maximum 25 words); empty string when evidence is solid.'))}), ...)
+            for key, item in plan['reserves'].items()}), ...)
     if plan['comparisons']:
         gaps['comparisons'] = (_strict('AuditComparisons', {key: _text(
             f"Concrete sourced tradeoff in Spanish (maximum {words['comparison']} words) between selected " + item['selected'] + ' and reserve '
             + item['alternative'] + ', with facts and status on BOTH sides, ending with why the selected matter was preferred and what would change that. No menor/mayor escala.', words['comparison'] * 11)
             for key, item in plan['comparisons'].items()}), ...)
-    competitive = {'standing': _text('What the position in the official table means for the objective, in Spanish (about 90 words). The application prints the facts of the table above this text: analyse them, do not restate them.', 1300),
-                   'conclusion': _text('Competitive conclusion in Spanish (about 90 words): where this practice is stronger than its direct competitors, where a competitor is stronger, and the differentiation the retrieved information opens. Never beyond what was retrieved.', 1300)}
-    if plan.get('contrasts'):
-        competitive['contrasts'] = (_strict('AuditContrasts', {key: _text(
-            f"Contrast with {item['name']} in Spanish (maximum {words['contrast']} words): a capability its official commentary names and what THIS portfolio shows or lacks on it.", words['contrast'] * 11)
-            for key, item in plan['contrasts'].items()}), ...)
+    competitive = {'standing': _text('What the position in the official table means for the objective, in Spanish (about 70 words). The application prints the facts of the table above this text: analyse them, do not restate them. Years ranked are years in the directory, never years in the current band.', 1100)}
+    horizontal, vertical = contract.analysis_slots(plan, 'horizontal'), contract.analysis_slots(plan, 'vertical')
+    if horizontal:
+        competitive['horizontal'] = (_strict('AuditHorizontal', {
+            'peers': (_strict('AuditPeers', {key: _text(
+                f"HORIZONTAL, direct competitor {item['name']} ({item.get('band')}), in Spanish (maximum {words['contrast']} words): what differentiates THIS practice from it. An element of differentiation against what its official commentary credits it with, naming the mandate or lawyer of this portfolio that shows it; where it is credited with a level this portfolio does not reach, say so as a level, never as a missing service.", words['contrast'] * 11)
+                for key, item in horizontal.items()}), ...),
+            'differentiation': _text('Horizontal conclusion in Spanish (about 50 words): the elements of differentiation of this practice against the firms of its own band, and where a direct competitor is stronger. Never beyond what was retrieved.', 800)}), ...)
+    if vertical:
+        bands = ', '.join(dict.fromkeys(str(item.get('band')) for item in vertical.values() if item.get('band'))) or 'the band above'
+        dimension = lambda name, meaning: (_strict('AuditEquivalence' + name.title().replace('_', ''), {
+            'support': (Literal['supported', 'partly_supported', 'not_yet_documented'], Field(description=f'Whether the record of THIS filing shows a level of {meaning} equivalent to the firms of {bands}. not_yet_documented: the record does not show it yet; never a statement that the capability is absent.')),
+            'assessment': _text(f'{name.replace("_", " ")} in Spanish (maximum 30 words): the level of {meaning} the firms of {bands} are credited with against the mandates or lawyers of this portfolio that show an equivalent level, by name; or what evidence would document it. Equivalence of level, never identity of services.', 380)}), ...)
+        competitive['vertical'] = (_strict('AuditVertical', {
+            'benchmarks': (_strict('AuditBenchmarks', {key: _text(
+                f"VERTICAL, benchmark {item['name']} ({item.get('band')}), in Spanish (maximum {words['contrast']} words): the LEVEL its official commentary credits it with (kind of client, forum, transaction or dispute, scale) and the mandate or lawyer of THIS portfolio that shows an equivalent level, even in a different service; or that the record does not yet document one and what evidence would. A service this practice does not offer is not a weakness.", words['contrast'] * 11)
+                for key, item in vertical.items()}), ...),
+            'equivalence': (_strict('AuditEquivalence', {
+                'sophistication': dimension('sophistication', 'legal sophistication (novel questions, mechanisms designed, technical difficulty)'),
+                'complexity': dimension('complexity', 'complexity (jurisdictions, forums, parties, stages, interlocking regimes)'),
+                'commercial_relevance': dimension('commercial_relevance', 'commercial relevance (what was at stake for the client and its market, the standing of the clients)'),
+                'institutional_depth': dimension('institutional_depth', 'institutional depth (lawyers the directory recognises, leadership beyond one person, breadth of the bench shown in the mandates)')}), ...),
+            'candidacy': _text(f'Vertical conclusion in Spanish (about 50 words): whether the evidence of this filing supports a candidacy for {bands}; in which dimensions it is equivalent and what would document the rest. Never an identity of services, never a promise of a result.', 800)}), ...)
+    if not horizontal and not vertical:
+        competitive['conclusion'] = _text('Competitive conclusion in Spanish (about 90 words): what the table and the research allow to conclude about the position of this practice and the differentiation the retrieved information opens. Never beyond what was retrieved.', 1300)
     return _strict('ConstructedAudit', {
         'executive_assessment': _text(f'Executive verdict in Spanish (about {executive_words(plan)} words): the conclusions of the Audit, not a summary of the Submission.', executive_chars(plan)),
         'competitive_position': (_strict('AuditCompetitivePosition', competitive), ...),
@@ -494,7 +631,12 @@ def letter_schema(plan):
         'gaps': (List[contract.Gap], Field(min_length=2, max_length=5, description='Gap analysis: what separates the objective from what this filing shows, most important first, each with its basis and the actions that close it.')),
         'consolidation': (List[contract.Step], Field(max_length=3, description='Actions that consolidate or defend a recognition the directory already gives the firm or one of its lawyers; empty when there is none.')),
         'evidence_gaps': (_strict('AuditEvidenceGaps', gaps), ...),
-        'next_actions': (List[NextAction], Field(max_length=contract.MAX_QUESTIONS, description='Questions to the firm, by strategic impact: only what the firm alone holds, each naming the information needed and what its answer would change; empty when none remain.'))})
+        **({'selection_questions': (_strict('AuditSelectionQuestions', {key: (str, Field(max_length=520, description=(
+            'The selection\'s question to the firm, stated in Spanish (maximum 45 words): keep the competing versions or the missing fact it names and what its answer would change. '
+            'Empty string only when the Submission, the sources or the research already answer it. Selection\'s question: ' + item['question'])))
+            for key, item in plan['selection_questions'].items()}), ...)} if plan.get('selection_questions') else {}),
+        'inconsistencies': (List[contract.Inconsistency], Field(max_length=4, description='Every inconsistency of the record that this Audit states in any section and that the application does not already ask (validations_asked_by_the_application), each with its question. Empty when the Audit states none.')),
+        'next_actions': (List[NextAction], Field(max_length=question_limit(plan), description=f'Questions to the firm (at most {question_limit(plan)}), by strategic impact: only what the firm alone holds, each naming the information needed and what its answer would change; empty when none remain. Never one of validations_asked_by_the_application.'))})
 
 
 def audit_view(state, plan=None):
@@ -538,8 +680,12 @@ def audit_view(state, plan=None):
             'matter_register': list(register.values()),
             'portfolio_slots': plan['portfolio'], 'people': people,
             'additional_leader_slots': plan['leaders'], 'comparison_slots': plan['comparisons'],
+            'exclusion_slots': plan.get('exclusions') or {}, 'reserve_slots': plan.get('reserves') or {},
+            'selection_question_slots': {key: item['question'] for key, item in (plan.get('selection_questions') or {}).items()},
             'peer_profiles': plan.get('peers') or [], 'contrast_slots': plan.get('contrasts') or {},
+            'analyses_printed_by_the_application': {k: v for k, v in contract.analysis_headings(plan).items() if v},
             'table_facts_printed_by_the_application': contract.table_lines(state),
+            'validations_asked_by_the_application': [item['message'] for item in pending_validations.build(package, strategy)],
             'selection_advisories': state.get('selection_advisories', []),
             'repair_source_notes': (state.get('repair_report') or {}).get('source_notes', []),
             'case_obligations': audit_obligations}
@@ -562,11 +708,37 @@ def official_commentary(state, name):
     return ''
 
 
+ROLE_LABEL = 'Niveles de rol documentados'
+
+
+def role_levels(state, name):
+    """The four levels of a lawyer's role in the selected and reserve mandates, as the case
+    register holds them (v1.0.137): printed by the application, never written by the model."""
+    from core import fact_sheet
+    sheet = fact_sheet.build(state['package'], state.get('strategy'), state.get('development'), person=name)
+    entry = next(iter(sheet.get('lawyers') or []), None)
+    if not entry:
+        return ''
+
+    def listed(items, text=str):
+        shown = '; '.join(text(i) for i in items[:5]) + (f'; y {len(items) - 5} más' if len(items) > 5 else '')
+        return (f'{len(items)} ({shown})' if items else 'ninguno documentado en el expediente')
+    return (LINE + ROLE_LABEL + ': liderazgo autónomo: ' + listed(entry.get('leads_alone') or [])
+            + '. Coliderazgo: ' + listed(entry.get('co_leads') or [], lambda i: i['client'])
+            + '. Responsabilidad técnica especializada: ' + listed(entry.get('technical_responsibility') or [], lambda i: i['client'] + ', ' + i['part'])
+            + '. Integrante del equipo: ' + listed(entry.get('team_member') or []) + '.'
+            + (' Partes del trabajo que el expediente le atribuye por nombre en asuntos que lidera: '
+               + '; '.join(i['client'] + ', ' + i['part'] for i in entry['own_parts'][:5]) + '.' if entry.get('own_parts') else ''))
+
+
 def _person_block(state, plan, content, person):
     from core.audit_decisions import decision_heading
     candidate = state['development']['candidates'][person['index']]
     built = content['leadership'][person['key']]
     lines = [decision_heading(candidate, state) + ' ' + built['argument'].strip()]
+    levels = role_levels(state, person['name'])
+    if levels:
+        lines.append(levels)
     if candidate.get('suggested_ranking') == 'Category pending':
         # The heading already prints the action of a candidacy to document or to develop.
         repeated = candidate.get('candidacy_state') in ('under_documented', 'development_potential') and str(candidate.get('recommended_action') or '').strip()
@@ -631,19 +803,66 @@ def objective_line(package, executive):
     return ''
 
 
-def _matter_line(built):
-    """Assessment, the state of the evidence and what would strengthen the mandate."""
+def _matter_line(built, contradictory=False):
+    """Assessment, the state of the evidence and what would strengthen the mandate.
+    A record that gives two versions of one fact is contradictory, whatever the writer rated."""
     if isinstance(built, str):  # an Audit built before v1.0.136
         return built.strip()
-    line = built['assessment'].strip().rstrip('.') + '. Evidencia: ' + contract.EVIDENCE[built['evidence']] + '.'
+    evidence = 'contradictory' if contradictory else built['evidence']
+    line = built['assessment'].strip().rstrip('.') + '. Evidencia: ' + contract.EVIDENCE[evidence] + '.'
     extra = str(built.get('to_document') or '').strip()
-    return line + (' Para reforzarlo: ' + extra.rstrip('.') + '.' if extra and built['evidence'] != 'solid' else '')
+    return line + (' Para reforzarlo: ' + extra.rstrip('.') + '.' if extra and evidence != 'solid' else '')
+
+
+def _contradictory(state, matter_id):
+    return any(m.get('id') == matter_id and pending_validations.contradictory(m) for m in state['package'].get('matters', []))
+
+
+RESERVE_EVIDENCE_LABEL = 'Estado de la evidencia de cada asunto en reserva:'
+
+
+def _reserve_lines(state, plan, built):
+    """One line per reserve matter with the state of its record (v1.0.137): every matter of the
+    Audit, selected, in reserve or left out, is placed in one situation. A reserve can be
+    sufficiently documented and lose on comparative value."""
+    lines = []
+    for key, item in (plan.get('reserves') or {}).items():
+        slot = (built or {}).get(key) if isinstance(built, dict) else None
+        contradictory = _contradictory(state, item['matter_id'])
+        if not slot and not contradictory:
+            continue  # an Audit written before the reserves had a state
+        evidence = 'contradictory' if contradictory else slot['evidence']
+        line = LINE + item['client'] + '. Evidencia: ' + contract.EVIDENCE[evidence] + '.'
+        extra = str((slot or {}).get('to_document') or '').strip()
+        if contradictory:
+            line += ' La aclaración se pide en las preguntas a la firma.'
+        elif extra and evidence != 'solid':
+            line += ' Para reforzarlo: ' + extra.rstrip('.') + '.'
+        lines.append(line)
+    return [LINE + RESERVE_EVIDENCE_LABEL] + lines if lines else []
+
+
+def _exclusion_lines(state, plan, built):
+    """One line per excluded matter: its reason, its situation and, unless the record itself
+    shows it is outside the practice, that the exclusion is provisional and what is asked."""
+    if isinstance(built, str):  # an Audit built before v1.0.137
+        return [built.strip()] if built.strip() else []
+    lines = []
+    for key, item in (plan.get('exclusions') or {}).items():
+        slot = (built or {}).get(key) or {}
+        situation = 'contradictory' if _contradictory(state, item['matter_id']) else slot.get('situation') or 'potential'
+        line = LINE + item['client'] + ': ' + str(slot.get('reason') or '').strip().rstrip('.') + '. Situación: ' + contract.SITUATION[situation] + '.'
+        question = str(slot.get('question') or '').strip()
+        if situation != 'not_relevant':
+            line += ' ' + contract.PROVISIONAL + (' Pregunta a la firma: ' + question + ('' if question[-1] in '.?!' else '.') if question else '')
+        lines.append(line)
+    return lines
 
 
 def render(state, plan, content):
     """Order, names, headings and decisions are application-owned."""
     from core.review_graph import reconcile_next_actions
-    portfolio = '\n'.join(f"{i+1}. {item['client']}: {_matter_line(content['portfolio'][key])}"
+    portfolio = '\n'.join(f"{i+1}. {item['client']}: {_matter_line(content['portfolio'][key], _contradictory(state, item['matter_id']))}"
                           for i, (key, item) in enumerate(plan['portfolio'].items()))
     blocks = [_person_block(state, plan, content, person) for person in plan['people']]
     if plan['leaders']:
@@ -653,8 +872,16 @@ def render(state, plan, content):
     reserve = [_comparison_line(item, gaps['comparisons'][key]) for key, item in plan['comparisons'].items()]
     if str(gaps.get('other_reserves') or '').strip():
         reserve.append(gaps['other_reserves'].strip())
-    sections = ([RESERVE_HEADING] + reserve if reserve else []) + (
-        [EXCLUDED_HEADING, gaps['exclusions'].strip()] if str(gaps.get('exclusions') or '').strip() else [])
+    reserve += _reserve_lines(state, plan, gaps.get('reserve_evidence'))
+    left_out = _exclusion_lines(state, plan, gaps.get('exclusions'))
+    sections = ([RESERVE_HEADING] + reserve if reserve else []) + ([EXCLUDED_HEADING] + left_out if left_out else [])
+    pending = pending_validations.build(state['package'], state.get('strategy'))
+    # v1.0.137: what the Audit itself calls inconsistent is asked too, right after them.
+    stated = [{'message': pending_validations.PREFIX + item['matter'].strip() + ': ' + item['versions'].strip().rstrip('.') + '. ' + item['question'].strip(),
+               'kind': 'matters'} for item in content.get('inconsistencies') or []]
+    carried = [{'message': str((content.get('selection_questions') or {}).get(key) or '').strip(), 'kind': 'matters'}
+               for key in plan.get('selection_questions') or {}]
+    carried = [item for item in carried if item['message']]
     executive = unverified_position_wording(content['executive_assessment'].strip(),
         state.get('ranking_verification') or state['package'].get('ranking_verification') or {})
     line = objective_line(state['package'], executive)
@@ -662,7 +889,8 @@ def render(state, plan, content):
               'competitive_position': contract.render_competitive(state, plan, content), 'portfolio': portfolio,
               'leadership': '\n\n'.join(blocks), 'gap_analysis': contract.render_gaps(content),
               'evidence_gaps': '\n'.join(sections), 'roadmap': contract.render_roadmap(content),
-              'next_steps': '', 'next_actions': copy.deepcopy(content.get('next_actions', []))[:contract.MAX_QUESTIONS]}
+              'next_steps': '', 'next_actions': pending_validations.actions(pending) + stated + carried
+                                                + copy.deepcopy(content.get('next_actions', []))[:question_limit(plan)]}
     names = {str(m['id']): _label(m) for m in state['package'].get('matters', [])}
     for field, text in list(letter.items()):
         if not isinstance(text, str):
@@ -671,6 +899,7 @@ def render(state, plan, content):
             if client:
                 text = re.sub(r'(?<!\w)' + re.escape(matter_id) + r'(?!\w)', lambda _: client, text)
         letter[field] = text
+    # reconcile_next_actions states that the delivery is provisional while a validation is pending.
     return reconcile_next_actions(letter, state['package'])
 
 
@@ -707,9 +936,23 @@ def slot_texts(plan, content):
     for key in ('standing', 'conclusion'):
         if str(competitive.get(key) or '').strip():
             yield 'competitive_position/' + key, competitive[key], None
-    for key in plan.get('contrasts') or {}:
+    for key in plan.get('contrasts') or {}:  # an Audit written before the two analyses
         if str((competitive.get('contrasts') or {}).get(key) or '').strip():
             yield 'competitive_position/contrasts/' + key, competitive['contrasts'][key], None
+    horizontal, vertical = competitive.get('horizontal') or {}, competitive.get('vertical') or {}
+    for key in contract.analysis_slots(plan, 'horizontal'):
+        if str((horizontal.get('peers') or {}).get(key) or '').strip():
+            yield 'competitive_position/horizontal/peers/' + key, horizontal['peers'][key], None
+    if str(horizontal.get('differentiation') or '').strip():
+        yield 'competitive_position/horizontal/differentiation', horizontal['differentiation'], None
+    for key in contract.analysis_slots(plan, 'vertical'):
+        if str((vertical.get('benchmarks') or {}).get(key) or '').strip():
+            yield 'competitive_position/vertical/benchmarks/' + key, vertical['benchmarks'][key], None
+    for key, _ in contract.DIMENSIONS:
+        if str(((vertical.get('equivalence') or {}).get(key) or {}).get('assessment') or '').strip():
+            yield 'competitive_position/vertical/equivalence/' + key + '/assessment', vertical['equivalence'][key]['assessment'], None
+    if str(vertical.get('candidacy') or '').strip():
+        yield 'competitive_position/vertical/candidacy', vertical['candidacy'], None
     for key in plan['portfolio']:
         built = content['portfolio'][key]
         if isinstance(built, str):
@@ -735,9 +978,24 @@ def slot_texts(plan, content):
         yield 'leadership/additional/' + key, content['leadership']['additional'][key], item['name']
     for key in plan['comparisons']:
         yield 'evidence_gaps/comparisons/' + key, content['evidence_gaps']['comparisons'][key], None
+    for key in plan.get('selection_questions') or {}:
+        if str((content.get('selection_questions') or {}).get(key) or '').strip():
+            yield 'selection_questions/' + key, content['selection_questions'][key], None
+    for i, item in enumerate(content.get('inconsistencies') or []):
+        yield f'inconsistencies/{i}/versions', item['versions'], None
+        yield f'inconsistencies/{i}/question', item['question'], None
+    for key in plan.get('reserves') or {}:
+        if str(((content['evidence_gaps'].get('reserve_evidence') or {}).get(key) or {}).get('to_document') or '').strip():
+            yield 'evidence_gaps/reserve_evidence/' + key + '/to_document', content['evidence_gaps']['reserve_evidence'][key]['to_document'], None
+    exclusions = content['evidence_gaps'].get('exclusions')
     for key in ('other_reserves', 'exclusions'):
-        if str(content['evidence_gaps'].get(key) or '').strip():
+        if isinstance(content['evidence_gaps'].get(key), str) and content['evidence_gaps'][key].strip():
             yield 'evidence_gaps/' + key, content['evidence_gaps'][key], None
+    if isinstance(exclusions, dict):
+        for key in plan.get('exclusions') or {}:
+            for part in ('reason', 'question'):
+                if str((exclusions.get(key) or {}).get(part) or '').strip():
+                    yield 'evidence_gaps/exclusions/' + key + '/' + part, exclusions[key][part], None
 
 
 def title_findings(state, plan, content):
@@ -1015,8 +1273,10 @@ def repair(state, plan, content, defects, invoke, trace):
     keys = {f'R{i+1:02d}': path for i, path in enumerate(targets)}
     limits = {'executive_assessment': executive_chars(plan), 'argument': 1600, 'exclusions': 2400, 'other_reserves': 500,
               'standing': 1300, 'conclusion': 1300, 'gap': 560, 'action': 420, 'why': 300, 'to_document': 420}
+    limits.update(differentiation=800, candidacy=800, standing=1100)
+    limit = lambda path: 380 if '/equivalence/' in path else limits.get(path.split('/')[-1], 700)
     schema = _strict('AuditSlotRepair', {key: _text('Corrected Spanish text for ' + str(targets[path]['label']) + '.',
-                     limits.get(path.split('/')[-1], 700)) for key, path in keys.items()})
+                     limit(path)) for key, path in keys.items()})
     payload = {'slots': {key: {'slot': path, **targets[path]} for key, path in keys.items()},
                'lawyers': [{k: p.get(k) for k in ('name', 'fullName', 'role', 'isPartner')} for p in state['package'].get('lawyers', [])]}
     result, trace = invoke({**state, 'trace': trace, 'rag_disabled': True}, 'writer', schema, REPAIR_TASK, payload)
@@ -1141,6 +1401,7 @@ def write(state, invoke):
             'field_review_receipts': carried + proofs(final_units, report['receipts']), 'writer_attempts': state.get('writer_attempts', 0) + 1,
             'writer_validated': not errors, 'errors': errors,
             'audit_build': {'version': VERSION, 'contract': contract.VERSION, 'content': content,
+                            'pending_validations': pending_validations.summary(pending_validations.build(state['package'], state.get('strategy'))),
                             'slots': {'portfolio': plan['portfolio'], 'people': plan['people'],
                                       'leaders': plan['leaders'], 'comparisons': plan['comparisons'],
                                       'contrasts': plan.get('contrasts') or {}}},

@@ -26,13 +26,16 @@ SECTION_ROLES = '''ONE STRATEGY, FOUR SECTIONS WITH DIFFERENT FUNCTIONS:
 - B10 answers what distinguishes this practice in its market: a thesis about what it
   does that other firms do not, carried by its team, with mandates as evidence of that
   thesis, never a list of mandates.
-- C2 answers what the directory should reconsider in its coverage and why. It starts
-  from the current coverage (the practice's present position or its absence, and the
-  firm's own reading of the market in c2_source), states precisely which aspect
-  deserves reconsideration (the practice's position, a named lawyer, a type of work the
-  coverage does not reflect) and gives the evidence that justifies it. It neither
-  presents the practice again nor begs, and it cites a mandate only for the point it
-  proves.
+- C2 answers what the current coverage fails to reflect and what proves it. Its opening
+  paragraph states the position the case defends: when the objective is a position above
+  the current one, or entry into the table, it says that the current position does not
+  reflect the practice, and it never accepts the firm's own band or position as accurate
+  (acknowledging the quality of the directory's coverage of the market in general is not
+  accepting that position). It states precisely what the coverage leaves out (the
+  practice's position, a named lawyer, a type of work), argues it from the strongest
+  mandates of the case, the main one among them, and keeps the firm's own theses from
+  c2_source. It neither presents the practice again nor begs, and it cites a mandate only
+  for the point it proves.
 - Work highlights (D/E) carry the full evidence for all three.
 No section repeats another section's function or sentences, and none re-tells a work
 highlight: B9, B10 and C2 may use the same mandate, each for its own point and in a
@@ -291,14 +294,14 @@ def conflict_faults(package, matters):
     forum of an arbitration given both as a treaty arbitration and as an ICC one).
     v1.0.131: one implementation, core.fact_check.contested_terms. The former rule needed
     two words of one version and let "international investment law" through."""
-    from core.fact_check import contested_terms
+    from core.fact_check import contested_terms, party_words
     register = {m['id']: m for m in (package or {}).get('matters', [])}
     faults = []
     for item in matters:
         source = register.get(item.get('matter_id'), {})
         label = source.get('client_name') or source.get('client') or item.get('matter_id')
         for conflict in source.get('contested_facts') or []:
-            used = contested_terms(conflict, item.get('text'))
+            used = contested_terms(conflict, item.get('text'), party_words(package, source))
             if used:
                 a, b = conflict.get('quote_a', ''), conflict.get('quote_b', '')
                 faults.append(f'{label}: the narrative states a contested {conflict.get("subject") or "fact"} '

@@ -2,10 +2,14 @@ import { publicationStatus, valueConflict, validValueResolution, pendingExtracti
 import { REVIEW_CONTRACT } from './review-versions';
 import {preparationInputIssues, officialFilingGaps} from './preparation-input';
 import {implausibleValueWarnings} from './value-plausibility';
+import {pendingValidations, provisionalNotice, availabilityLabel} from './pending-validations';
 export interface DeliveryStateResult {
   approved: boolean;
   available: boolean;
   hasObservations: boolean;
+  /** Validations the firm still owes before the definitive version. The documents can be
+   * downloaded; they are not presented as definitive (v1.0.137). */
+  provisional: number;
   errors: string[];
   warnings: string[];
   label: string;
@@ -67,6 +71,8 @@ export function getDeliveryState(data: any, matters: any[] = data?.matters || []
   } else if (data?.ranking_verification?.status === 'verified_mismatch') {
     warnings.push(data.ranking_verification.message || `Discrepancia detectada en ${dirLabel}: declaraste posición ${data?.ranking_claim || data?.current_band}, pero la consulta oficial muestra ${data?.ranking_verification?.observed_band}. Puedes definir o confirmar esta posición en Verificación de ranking.`);
   }
+  const provisional=pendingValidations(data?.editorial_review?.letter).length;
+  if(provisional) warnings.push(provisionalNotice(provisional));
   const pair=data?.available_artifact || data?.approved_artifact || data?.draft_artifact;
   const available=!!(pair?.base64 && pair?.audit_base64 && pair?.input_hash)
     && data?.final_review_stale!==true
@@ -75,5 +81,5 @@ export function getDeliveryState(data: any, matters: any[] = data?.matters || []
     && data?.completed_renderer_version===expectedContract.renderer
     && data?.completed_artifact_review_version===expectedContract.artifact;
   const hasObservations=errors.length>0 || warnings.length>0 || pair?.observation_status==='with_observations';
-  return { available,hasObservations,approved: errors.length === 0, errors: Array.from(new Set(errors)), warnings: Array.from(new Set(warnings)), label:available ? `Documentos disponibles · ${hasObservations?'con observaciones':'sin observaciones'}` : 'Preparación de documentos' };
+  return { available,hasObservations,provisional,approved: errors.length === 0, errors: Array.from(new Set(errors)), warnings: Array.from(new Set(warnings)), label:available ? availabilityLabel(hasObservations,provisional) : 'Preparación de documentos' };
 }
