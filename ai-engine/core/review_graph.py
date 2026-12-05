@@ -1324,13 +1324,24 @@ def create_review_graph():
     def write_audit(state):
         # v1.0.131: B9 and C2 are written last, from the finished case, before the
         # Audit that must argue the same B9s (core/finale.py; RANKPILOT_FINALE).
+        # v1.0.137: the diagnosis precedes the argument. The B9s are still written before the
+        # Audit; C2 is written after it, from its conclusions (finale.after_audit), inside
+        # the seconds the Audit leaves reserved for that one call.
         from core import finale
-        if not finale.due(state):
-            return writer(state)
-        state=finale.before_audit(state)
-        result=writer(state)
-        return {**result,'development':state['development'],'finale_report':state['finale_report'],
-                'trace':result.get('trace',state['trace'])}
+        wrote_bios=finale.due(state)
+        if wrote_bios:state=finale.before_audit(state)
+        owned=finale.enabled() and bool((state.get('development') or {}).get('finale_version'))
+        deadline=state.get('stage_deadline')
+        result=writer({**state,'stage_deadline':deadline-finale.C2_SECONDS} if owned and deadline else state)
+        merged={**state,**result}
+        wrote_c2=owned and bool(result.get('letter')) and finale.c2_due(merged)
+        if wrote_c2:
+            merged=finale.after_audit(merged)
+            if merged.get('c2_error'):
+                result={**result,'errors':list(result.get('errors') or [])+[merged['c2_error']],'writer_validated':False}
+        if not (wrote_bios or wrote_c2):return result
+        return {**result,'development':merged['development'],'finale_report':merged.get('finale_report') or {},
+                'trace':merged.get('trace',result.get('trace',state.get('trace',[])))}
     for name,fn in [('register',register_gate),('strategy',select_or_reuse),('selection',selection_gate),('selection_review',selection_review),('case',prepare_case),('development',develop),('writer',write_audit),('editor',editor),('release',release_gate)]:g.add_node(name,observed(name,fn))
     def audit_repair(state):
         # Direct graph execution must carry the current judge's diagnosis into
