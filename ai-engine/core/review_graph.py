@@ -21,7 +21,7 @@ from core.grounding import factual_issues
 from core.source_aliases import grounded_spelling_alias
 from core.role_evidence import ACTOR_INSTRUCTION
 from core import norm
-from core.outcome_qualification import OutcomeQualification, grounded_outcome_qualification, outcome_claim_scope
+from core.outcome_qualification import OutcomeQualification, grounded_outcome_qualification, outcome_claim_scope, withhold_ungrounded
 from core.register_review import RegisterCheck, register_rows, register_defects, register_output_limit, register_verdict_contract
 from core.selection_contract import selection_contract, project_selection
 from core.editorial_development import develop, development_errors, literal_quote, bind_quote, NARRATIVE_SOURCE_FIELDS
@@ -521,6 +521,10 @@ def invoke_role(state, role, schema, instruction, payload):
             from core.register_review import nonasserted_sector_advisories
             value,notes=nonasserted_sector_advisories(value,package)
             if notes:trace[-1]['diagnostic_advisories']=notes
+            # v1.0.137: an unsupported repair permission is withheld; the verdict stands.
+            value,withheld=withhold_ungrounded(value,state.get('binding_package') or payload.get('package') or package,
+                {'development':payload.get('development') or package.get('editorial_development'),'letter':payload.get('letter',{})})
+            if withheld:trace[-1]['withheld_permissions']=withheld
         parsed=schema.model_validate(value)
         if role=='editor':
             from core.diagnostic_repair import validate_diagnostic_bindings
@@ -892,9 +896,10 @@ def editor(state):
     # Keep count faults with the same source review's other findings so one
     # bounded correction can fix the full batch rather than buying extra rounds.
     verdict.setdefault('defects', []).extend(count_defects)
-    for defect in verdict.get('defects',[]):
-        if defect.get('conflict_resolution')=='qualify_disputed_outcome' and not grounded_outcome_qualification(defect,state['package'],{'development':state.get('development') or state['package'].get('editorial_development'),'letter':state.get('letter',{})}):
-            raise _review_failure('review diagnostic not grounded: outcome qualification lacks distinct same-record source evidence or an exact artifact claim',trace)
+    # v1.0.137: one rule for an unsupported outcome qualification (outcome_qualification.withhold_ungrounded):
+    # the finding stays as a conflict the firm confirms; it no longer invalidates the verdict.
+    verdict,withheld=withhold_ungrounded(verdict,state['package'],{'development':state.get('development') or state['package'].get('editorial_development'),'letter':state.get('letter',{})})
+    if withheld and trace:trace[-1]['withheld_permissions']=list(trace[-1].get('withheld_permissions') or [])+withheld
     try:
         pkg = state['package']
         if isinstance(verdict.get('register_checks'), dict):

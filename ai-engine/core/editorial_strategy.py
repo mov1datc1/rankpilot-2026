@@ -291,14 +291,14 @@ def conflict_faults(package, matters):
     forum of an arbitration given both as a treaty arbitration and as an ICC one).
     v1.0.131: one implementation, core.fact_check.contested_terms. The former rule needed
     two words of one version and let "international investment law" through."""
-    from core.fact_check import contested_terms
+    from core.fact_check import contested_terms, party_words
     register = {m['id']: m for m in (package or {}).get('matters', [])}
     faults = []
     for item in matters:
         source = register.get(item.get('matter_id'), {})
         label = source.get('client_name') or source.get('client') or item.get('matter_id')
         for conflict in source.get('contested_facts') or []:
-            used = contested_terms(conflict, item.get('text'))
+            used = contested_terms(conflict, item.get('text'), party_words(package, source))
             if used:
                 a, b = conflict.get('quote_a', ''), conflict.get('quote_b', '')
                 faults.append(f'{label}: the narrative states a contested {conflict.get("subject") or "fact"} '

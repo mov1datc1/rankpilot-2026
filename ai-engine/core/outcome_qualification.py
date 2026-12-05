@@ -76,3 +76,33 @@ def grounded_outcome_qualification(defect, package, draft_context=None):
         if not re.search(r'\b(?:filed|lodged|submitted|appealed|admitted|present\w*|interpus\w*|promovi\w*)\b',result):return False
     else:return False
     return outcome_claim_scope(defect,package,draft_context) is not None
+
+
+def withhold_ungrounded(verdict, package, draft_context=None):
+    """A repair permission the evidence does not support is not granted; the finding stays.
+
+    v1.0.137. qualify_disputed_outcome authorises one narrow automatic rewrite (two final
+    outcomes that cannot both be true, plus a separately attested interim or procedural
+    result). The reviewer also chooses it for discrepancies it does not fit: a form cell that
+    says a mandate concluded in the client's favour and a narrative that tells it in the
+    present tense. Until now an unsupported permission invalidated the whole paid verdict and
+    every other finding with it, and the case was delivered without a valid final review
+    (real run, 4 Dec 2026, two findings of this kind).
+
+    The discrepancy is real and belongs to the firm's own sources: the finding keeps its
+    severity, its quotations and its message and becomes what the schema already names for
+    every other source conflict, confirm_source: a validation the firm gives before the
+    definitive sending. Nothing is approved, nothing is rewritten, no source is edited.
+    Returns (verdict, notes); notes say which findings changed.
+    """
+    if not isinstance(verdict, dict) or not isinstance(verdict.get('defects'), list):
+        return verdict, []
+    kept, notes = [], []
+    for index, defect in enumerate(verdict['defects']):
+        if (isinstance(defect, dict) and defect.get('conflict_resolution') == 'qualify_disputed_outcome'
+                and not grounded_outcome_qualification(defect, package, draft_context)):
+            defect = {**defect, 'conflict_resolution': 'confirm_source', 'outcome_qualification': None}
+            notes.append({'defect': index, 'matter_id': defect.get('matter_id'),
+                          'note': 'outcome qualification not grounded: kept as a source conflict the firm confirms'})
+        kept.append(defect)
+    return ({**verdict, 'defects': kept}, notes) if notes else (verdict, [])

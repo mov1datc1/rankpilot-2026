@@ -51,14 +51,19 @@ class OutcomeQualificationTests(unittest.TestCase):
         with self.assertRaises(ValidationError):Defect(**{**DEFECT,'outcome_qualification':None})
         with self.assertRaises(ValidationError):Defect(**{**DEFECT,'outcome_qualification':{**DEFECT['outcome_qualification'],'preserves_selection_basis':False}})
 
-    def test_invalid_fresh_diagnostic_preserves_provider_receipt(self):
+    def test_an_ungrounded_permission_keeps_the_verdict_and_the_provider_receipt(self):
+        # v1.0.137: formerly the whole paid verdict was invalidated (EditorialResponseError).
+        # The permission is withheld; the finding stays as a conflict the firm confirms.
         receipt={'role':'editor','provider_request_id':'synthetic-request','usage':{'total_tokens':123}}
         bad={**DEFECT,'artifact_quote':'Not in the exact Word'}
         with patch('core.review_graph.invoke_role',return_value=({'passed':False,'defects':[bad]},[receipt])) as invoke:
-            with self.assertRaises(EditorialResponseError) as error:
-                editor({'package':PACKAGE,'strategy':{},'letter':{}})
+            result=editor({'package':PACKAGE,'strategy':{},'letter':{}})
         self.assertEqual(invoke.call_count,1)
-        self.assertEqual(error.exception.trace,receipt)
+        self.assertEqual(result['trace'][-1]['provider_request_id'],'synthetic-request')
+        finding=result['judge']['defects'][0]
+        self.assertFalse(result['judge']['passed'])
+        self.assertEqual((finding['severity'],finding['owner'],finding['conflict_resolution']),('critical','user','confirm_source'))
+        self.assertNotIn('qualification_validated',finding)
 
     def test_bound_outcome_repair_uses_one_call_without_editing_sources_or_approval(self):
         from test_editorial_development import PACKAGE as BASE, STRATEGY, DEV

@@ -14,7 +14,6 @@ from pydantic import ConfigDict, Field, ValidationError, create_model
 def validate_diagnostic_bindings(schema, value, payload):
     """Locate malformed evidence items before buying any whole-review retry."""
     from core.register_review import register_defects, register_rows
-    from core.outcome_qualification import grounded_outcome_qualification
     package = payload.get('package') or {}; errors = []
     if package.get('rendered_artifact'):
         rows = register_rows(package); checks = value.get('register_checks') or {}
@@ -27,12 +26,8 @@ def validate_diagnostic_bindings(schema, value, payload):
                 register_defects({**package, 'matters': [rows[mid]]}, [{**check, 'matter_id': mid}])
             except ValueError as error:
                 errors.append({'type': 'value_error', 'loc': ('register_checks', key), 'input': check, 'ctx': {'error': error}})
-    for index, defect in enumerate(value.get('defects') or []):
-        if not isinstance(defect,dict):continue
-        if defect.get('conflict_resolution') == 'qualify_disputed_outcome' and not grounded_outcome_qualification(
-            defect, package, {'development': payload.get('development') or package.get('editorial_development'), 'letter': payload.get('letter', {})}):
-            errors.append({'type': 'value_error', 'loc': ('defects', index), 'input': defect,
-                'ctx': {'error': ValueError('review diagnostic not grounded: outcome qualification lacks own source or exact claim')}})
+    # v1.0.137: an unsupported outcome qualification is no longer an error of the verdict.
+    # outcome_qualification.withhold_ungrounded keeps the finding as a conflict the firm confirms.
     if errors:
         raise ValidationError.from_exception_data(schema.__name__, errors)
 
@@ -120,6 +115,9 @@ def repair_diagnostic(state, schema, value, error, payload, trace, invoke):
         fixed = copy.deepcopy(value)
         for ref, target in targets.items():
             fixed[target['root']][target['key']] = result['repairs'][ref]['value']
+        from core.outcome_qualification import withhold_ungrounded
+        package = payload.get('package') or {}
+        fixed, _ = withhold_ungrounded(fixed, package, {'development': payload.get('development') or package.get('editorial_development'), 'letter': payload.get('letter', {})})
         fixed = schema.model_validate(fixed).model_dump(mode='json')
         validate_diagnostic_bindings(schema, fixed, payload)
     except Exception as merge_error:
