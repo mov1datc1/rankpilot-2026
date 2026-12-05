@@ -2,6 +2,7 @@
 
 Synthetic data only: invented firm, lawyers and clients.
 """
+import function_tests
 import copy
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -92,3 +93,6 @@ def test_an_institution_in_capitals_is_still_a_version():
     parties = fact_check.party_words(package, package['matters'][0])
     assert fact_check.contested_terms(conflict, 'DELTA LEGAL acted for OMEGA RETAIL before the ICC.', parties) == ['ICC']
     assert editorial_strategy.conflict_faults(package, [{'matter_id': 'm1', 'text': 'The claim was heard at the ICC.'}])
+
+
+load_tests = function_tests.loader(globals())

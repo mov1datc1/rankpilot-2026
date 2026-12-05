@@ -8,6 +8,7 @@
 
 Synthetic data only: invented firm, lawyers and clients.
 """
+import function_tests
 import copy
 
 from core import audit_construction as audit, audit_contract as contract, pending_validations as pending
@@ -141,3 +142,6 @@ def test_a_correction_of_the_audit_keeps_the_validations_word_for_word():
     from core import editorial_repair
     source = inspect.getsource(editorial_repair.repair_letter)
     assert source.index('pending_validations.keep(') < source.index('fixed=reconcile_next_actions(')
+
+
+load_tests = function_tests.loader(globals())

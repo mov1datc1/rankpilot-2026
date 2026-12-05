@@ -2,9 +2,9 @@
 
 Synthetic data only: invented firm, lawyers and clients.
 """
+import function_tests
 import copy
 
-import pytest
 from pydantic import ValidationError
 
 from core import construction_bindings as bindings, record_inventory
@@ -69,11 +69,11 @@ def test_the_answer_is_bound_to_every_unit_of_the_record():
     model.model_validate(value)
     dropped = copy.deepcopy(value)
     del dropped['matters']['M01']['record_execution']['record_02']
-    with pytest.raises(ValidationError):
+    with function_tests.raises(ValidationError):
         model.model_validate(dropped)
     shorter = copy.deepcopy(value)
     shorter['matters']['M01']['record_execution']['record_02']['withheld'] = 'brevity'
-    with pytest.raises(ValidationError):
+    with function_tests.raises(ValidationError):
         model.model_validate(shorter)
     projected, receipts = bindings.expand_matters(value, owned)
     assert projected['matters'] == [{'matter_id': 'm1', 'text': text, 'completion_status': 'Ongoing.'}]
@@ -111,3 +111,6 @@ def test_the_matter_writer_receives_the_record_units_and_the_build_reports_them(
     inventory = result['development_build_report']['record_inventory']
     assert inventory['units'] >= 1 and inventory['unaccounted'] == 0
     assert all('record_execution' not in m and 'anchor_execution' not in m for m in result['development']['matters'])
+
+
+load_tests = function_tests.loader(globals())

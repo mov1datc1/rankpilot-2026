@@ -2,6 +2,7 @@
 
 Synthetic data only: invented firm, lawyers and clients.
 """
+import function_tests
 import copy
 import time
 from unittest import mock
@@ -164,11 +165,10 @@ def test_every_thesis_of_the_firm_s_own_c2_is_carried_or_withheld_with_its_reaso
         'T02': {'passage': 'Clients turn to Ana Ruiz Soto for their hardest audits.', 'withheld': '', 'contradicted_by': ''},
         'T03': {'passage': '', 'withheld': '', 'contradicted_by': ''}}}
     model.model_validate(answer)
-    import pytest
     from pydantic import ValidationError
-    with pytest.raises(ValidationError):
+    with function_tests.raises(ValidationError):
         model.model_validate({**answer, 'original_execution': {k: v for k, v in answer['original_execution'].items() if k != 'T03'}})
-    with pytest.raises(ValidationError):
+    with function_tests.raises(ValidationError):
         model.model_validate({**answer, 'original_execution': {**answer['original_execution'], 'T03': {'passage': '', 'withheld': 'brevity', 'contradicted_by': ''}}})
     rows = finale.thesis_receipts(theses, answer, text)
     assert [(r['ref'], r['carried'], r['withheld']) for r in rows] == [('T01', False, 'accepts_position'), ('T02', True, ''), ('T03', False, '')]
@@ -195,3 +195,6 @@ def test_the_c2_writer_is_asked_for_each_thesis_and_the_stage_reports_them():
     assert 'original_execution' in seen['schema'].model_fields and 'original_theses lists the sentences of original_c2' in ' '.join(finale.C2_TASK.split())
     assert development['c2_original_theses'][0]['withheld'] == 'accepts_position'
     assert report['c2_from_audit']['original_theses'] == {'units': 1, 'carried': 0, 'withheld': {'accepts_position': 1}, 'unaccounted': 0}
+
+
+load_tests = function_tests.loader(globals())

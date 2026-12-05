@@ -2,6 +2,7 @@
 
 Synthetic data only: invented firm, lawyers and clients.
 """
+import function_tests
 import copy
 
 from core import audit_construction as audit, audit_contract as contract, fact_sheet, pending_validations as pending
@@ -223,3 +224,6 @@ def test_a_question_the_selection_left_for_the_firm_is_printed_unless_something_
     assert lines[3] == '3. Texto sintético de la prueba local.' and len(lines) == 4   # after the two validations
     assert 'selection_questions/S01' in [path for path, _, _ in audit.slot_texts(plan, result['audit_build']['content'])]
     assert 'selection_questions' not in audit.letter_schema(audit.slots(case())).model_fields
+
+
+load_tests = function_tests.loader(globals())

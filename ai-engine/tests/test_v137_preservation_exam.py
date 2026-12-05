@@ -2,6 +2,7 @@
 
 Synthetic data only: invented firm, lawyers and clients.
 """
+import function_tests
 from evals import preservation_exam as exam
 
 
@@ -65,3 +66,6 @@ def test_one_ruling_is_required_for_every_matter_and_every_criterion():
 def test_the_exam_states_that_conciseness_is_not_a_reason():
     assert 'Conciseness is not a reason' in exam.MATTER_INSTRUCTION
     assert set(exam.Element.model_fields['reason'].annotation.__args__) == {'none', 'confidentiality', 'contradiction', 'promotional'}
+
+
+load_tests = function_tests.loader(globals())
