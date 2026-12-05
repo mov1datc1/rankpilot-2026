@@ -20,6 +20,8 @@ What the application owns and what the model writes:
 - the roadmap is assembled by the application from those actions, by horizon,
   with the person responsible.
 """
+import re
+import unicodedata
 from typing import List, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -59,6 +61,24 @@ HORIZONS = (('before_filing', 'Antes de presentar'), ('next_cycle', 'Próximo ci
             ('long_term', 'Medio y largo plazo'))
 PRIORITY = {'high': 'alta', 'medium': 'media'}
 COMPARISON = {'same band': 'misma banda', 'entry band': 'banda de entrada', 'band above': 'banda inmediatamente superior'}
+# v1.0.137 (the owner's review of 4 Dec 2026, point 7). Two analyses with two questions. The
+# firms of the firm's own band are its direct competitors: what differentiates the practice
+# from them (horizontal). The firms of the band the firm is a candidate for are benchmarks:
+# whether the evidence supports that candidacy (vertical), assessed as equivalence in four
+# dimensions and never as identity of the services offered. Until now one question was asked
+# of every competitor ("a capability its commentary names and what this portfolio shows or
+# lacks on it"), which turned each specialisation of a higher-band firm into a weakness.
+ANALYSIS = {'same band': 'horizontal', 'entry band': 'vertical', 'band above': 'vertical'}
+DIMENSIONS = (('sophistication', 'Sofisticación'), ('complexity', 'Complejidad'),
+              ('commercial_relevance', 'Relevancia comercial'), ('institutional_depth', 'Profundidad institucional'))
+SUPPORT = {'supported': 'la evidencia la sostiene', 'partly_supported': 'la evidencia la sostiene en parte',
+           'not_yet_documented': 'aún no documentada en el expediente'}
+LINE = '— '
+HORIZONTAL_HEADING = 'Análisis horizontal'
+VERTICAL_HEADING = 'Análisis vertical'
+BAND_HISTORY = ('Los años indicados son de reconocimiento en el directorio, en cualquier banda o categoría: la fuente oficial '
+                'publica los años en que cada firma y cada abogado figuran, no la banda de cada año. La permanencia en una '
+                'banda concreta no consta y no se afirma.')
 
 
 def field_text(letter, field):
@@ -77,12 +97,12 @@ class Step(BaseModel):
     priority: Literal['high', 'medium'] = Field(description='high: without it the objective of this filing is not reached, and it is feasible in its horizon. medium: it strengthens the case. Weigh impact on the objective, urgency and feasibility.')
     owner: Literal['firm', 'rankings_decoded'] = Field(description='Who carries it out. Research, benchmarking, drafting and reordering or rewriting the portfolio are of Rankings Decoded; facts, documents, client referees and decisions about which mandates and people to present are of the firm.')
     owner_detail: str = Field(default='', max_length=90, description='For the firm: the lawyer by name or the role who would do it, when the record shows who. Empty string otherwise.')
-    why: str = Field(min_length=1, max_length=300, description='Why it matters for the positioning, in one Spanish sentence (maximum 28 words): what the directory or a direct competitor shows that this action answers.')
+    why: str = Field(min_length=1, max_length=300, description='Why it matters for the positioning, in one Spanish sentence (maximum 28 words): what the directory or the target band shows, as a level, that this action answers. Never that a competitor offers a service this practice does not.')
 
 
 class Gap(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    gap: str = Field(min_length=1, max_length=560, description='One gap between the objective and what this filing shows today, in Spanish (maximum 55 words): what the target band, the table or a named direct competitor shows, against what this portfolio and these lawyers show. Concrete and of this firm only. A date, a status or another fact the firm has not supplied is a question of next_actions, never a gap; a limitation of the tool is never a gap.')
+    gap: str = Field(min_length=1, max_length=560, description='One gap between the objective and what this filing shows today, in Spanish (maximum 55 words): what the target band or the table shows as a LEVEL (sophistication, complexity, commercial relevance, institutional depth, individual recognition), against what this portfolio and these lawyers show. A service or specialisation that a competitor offers and this practice does not is not by itself a gap: it is one only when the portfolio shows no work of an equivalent level, and then the gap is that level, never the service. Concrete and of this firm only. A date, a status or another fact the firm has not supplied is a question of next_actions, never a gap; a limitation of the tool is never a gap.')
     basis: Literal['fact', 'inference', 'hypothesis'] = Field(description='fact: both sides are stated by the record or the research; inference: a conclusion this analysis draws from them; hypothesis: plausible and still to be confirmed. An absence of public evidence is never a fact about the capability.')
     actions: List[Step] = Field(min_length=1, max_length=3, description='The actions that close THIS gap, most important first.')
 
@@ -95,6 +115,55 @@ class Inconsistency(BaseModel):
     matter: str = Field(min_length=1, max_length=120, description='The mandate (client name) or the lawyer the inconsistency concerns.')
     versions: str = Field(min_length=1, max_length=420, description='The competing versions exactly as the record gives them, in Spanish (maximum 40 words): what one passage or field says and what the other says.')
     question: str = Field(min_length=1, max_length=420, description='The question to the firm that would settle it and recover what it is worth, in Spanish (maximum 40 words): which version is right and the fact or document that shows it.')
+
+
+def recognised(recognition):
+    """«clasificada desde 2009, 19 ediciones consecutivas»: years of recognition, never of a band."""
+    if not isinstance(recognition, dict) or not recognition.get('years_ranked'):
+        return ''
+    count = int(recognition['years_ranked'])
+    editions = str(count) + (' ediciones' if count != 1 else ' edición')
+    if recognition.get('continuous') and count > 1:
+        editions += ' consecutivas'
+    return 'en el directorio' + (' desde ' + str(recognition['first_year']) if recognition.get('first_year') else '') + ', ' + editions
+
+
+def _same_firm(a, b):
+    fold = lambda v: ' '.join(re.sub(r'[^a-z0-9]+', ' ', unicodedata.normalize('NFKD', str(v or '')).encode('ascii', 'ignore').decode().casefold()).split())
+    a, b = sorted((fold(a), fold(b)), key=len)
+    # The table writes a firm with or without its corporate form ("Beta" and "Beta SC").
+    return bool(a) and (a == b or (b.startswith(a + ' ') and b[len(a):].strip() in ('sc', 's c', 'llp', 'lp', 'sa', 's a', 'srl', 'ltd', 'scp', 'abogados')))
+
+
+def bench(context, firm):
+    """«3 abogados clasificados en la tabla: Band 1, Band 3»: what the table itself shows of
+    the bench of a firm. One fact among others, never the comparison by itself."""
+    held = [str(group.get('category')) for group in context.get('individuals') or [] if isinstance(group, dict)
+            for person in group.get('lawyers') or [] if isinstance(person, dict) and _same_firm(person.get('firm'), firm)]
+    if not held:
+        return ''
+    return str(len(held)) + (' abogados clasificados' if len(held) != 1 else ' abogado clasificado') + ': ' + ', '.join(held)
+
+
+def register_words(state):
+    """Words of the facts about years of recognition and ranked benches that the application
+    prints since v1.0.137. They are a register of the directory, not prose of the Audit: the
+    executive limit, set before they were printed, grows by exactly these words."""
+    package = (state or {}).get('package') or {}
+    research = (state or {}).get('ranking_verification') or package.get('ranking_verification') or {}
+    context = research.get('market_context') or {}
+    if context.get('status') != 'table_and_universe':
+        return 0
+    firm = str(research.get('firm_name') or package.get('firm_name') or 'La firma').strip()
+    parts = [recognised(context.get('firm_recognition')) if context.get('firm_in_table') and context.get('firm_band') else '']
+    compared = [peer for peer in context.get('competitors') or [] if isinstance(peer, dict) and peer.get('comparison') in COMPARISON]
+    for peer in compared:
+        parts += [recognised(peer.get('recognition')), bench(context, peer.get('name'))]
+    if compared and bench(context, firm):
+        parts.append(firm + ': ' + bench(context, firm))
+    if context.get('band_history') == 'not_published' or context.get('own_lawyers_in_table') or context.get('individuals'):
+        parts.append(BAND_HISTORY)
+    return sum(len(re.findall(r'\w+', part, re.UNICODE)) for part in parts if part)
 
 
 def table_lines(state):
@@ -120,7 +189,8 @@ def table_lines(state):
                      + ' '.join(str(b.get('band')) + ': ' + '; '.join(str(f) for f in b['firms']) + '.' for b in bands))
     firm = str(research.get('firm_name') or package.get('firm_name') or 'La firma').strip()
     if context.get('firm_in_table') and context.get('firm_band'):
-        lines.append(firm + ' figura en ' + str(context['firm_band']) + ' de esta tabla.')
+        lines.append(firm + ' figura en ' + str(context['firm_band']) + ' de esta tabla'
+                     + (' (' + recognised(context['firm_recognition']) + ')' if recognised(context.get('firm_recognition')) else '') + '.')
     else:
         lines.append(firm + ' no figura entre las firmas clasificadas de esta tabla.')
     own = [p for p in context.get('own_lawyers_in_table') or [] if isinstance(p, dict) and p.get('name')]
@@ -143,10 +213,18 @@ def table_lines(state):
     groups = {}
     for peer in context.get('competitors') or []:
         if isinstance(peer, dict) and peer.get('comparison') in COMPARISON:
-            groups.setdefault(peer['comparison'], []).append(str(peer.get('name')) + ' (' + str(peer.get('band')) + ')')
+            groups.setdefault(peer['comparison'], []).append(
+                str(peer.get('name')) + ' (' + ', '.join(x for x in (str(peer.get('band')), recognised(peer.get('recognition')), bench(context, peer.get('name'))) if x) + ')')
     if groups:
-        lines.append('Competidores directos. ' + ' '.join('Por ' + COMPARISON[reason] + ': ' + '; '.join(names) + '.'
-                                                           for reason, names in groups.items()))
+        order = sorted(groups, key=lambda reason: ANALYSIS[reason] != 'horizontal')
+        lines.append('Firmas de comparación. ' + ' '.join(
+            ('Competidores directos, ' if ANALYSIS[reason] == 'horizontal' else 'Referencias de la candidatura, ') + COMPARISON[reason]
+            + ': ' + '; '.join(groups[reason]) + '.' for reason in order))
+        own_bench = bench(context, firm)
+        if own_bench:
+            lines.append(firm + ': ' + own_bench + '.')
+    if context.get('band_history') == 'not_published' or own or ranked:
+        lines.append(BAND_HISTORY)
     scope_practice = str(source.get('observed_practice') or package.get('practice_area') or '').casefold()
     elsewhere = [r for r in research.get('firm_roster') or [] if isinstance(r, dict) and r.get('name')
                  and str(r.get('practice') or '').casefold() != scope_practice]
@@ -173,10 +251,39 @@ def contrast_slots(state):
         name = str(subject.get('name'))
         peer = direct.get(name) or {}
         slots[f'K{len(slots)+1:02d}'] = {'name': name, 'band': peer.get('band') or subject.get('band'),
-                                         'comparison': COMPARISON.get(peer.get('comparison'), '')}
+                                         'comparison': COMPARISON.get(peer.get('comparison'), ''),
+                                         'analysis': ANALYSIS.get(peer.get('comparison'), 'horizontal')}
         if len(slots) == 8:
             break
     return slots
+
+
+def analysis_slots(plan, kind):
+    """The comparison firms of one analysis. A slot written before v1.0.137 has no analysis:
+    it is read from its comparison label."""
+    legacy = {label: ANALYSIS[reason] for reason, label in COMPARISON.items()}
+    return {key: item for key, item in (plan.get('contrasts') or {}).items()
+            if (item.get('analysis') or legacy.get(item.get('comparison'), 'horizontal')) == kind}
+
+
+def _bands(items):
+    seen = []
+    for item in items.values():
+        label = ' '.join(str(x) for x in (item.get('comparison'), '(' + str(item['band']) + ')' if item.get('band') else '') if x)
+        if label and label not in seen:
+            seen.append(label)
+    return ' y '.join(seen)
+
+
+def analysis_headings(plan):
+    """What each analysis asks, printed by the application."""
+    horizontal, vertical = analysis_slots(plan, 'horizontal'), analysis_slots(plan, 'vertical')
+    return {'horizontal': (HORIZONTAL_HEADING + ' — firmas de la ' + _bands(horizontal) + ': qué diferencia a la práctica de sus '
+                           'competidores directos.') if horizontal else '',
+            'vertical': (VERTICAL_HEADING + ' — firmas de la ' + _bands(vertical) + ': si la evidencia de este expediente sostiene una '
+                         + ('candidatura a entrar en la tabla' if any(i.get('comparison') == COMPARISON['entry band'] for i in vertical.values())
+                            else 'candidatura a esa banda') + '. Se evalúa la equivalencia en sofisticación, complejidad, relevancia comercial y '
+                         'profundidad institucional, no la identidad de los servicios prestados.') if vertical else ''}
 
 
 def render_competitive(state, plan, content):
@@ -184,12 +291,39 @@ def render_competitive(state, plan, content):
     lines = list(table_lines(state))
     if str(block.get('standing') or '').strip():
         lines.append(block['standing'].strip())
-    for key, item in (plan.get('contrasts') or {}).items():
-        text = str((block.get('contrasts') or {}).get(key) or '').strip()
-        if text:
-            label = item['name'] + (' (' + ', '.join(str(x) for x in (item.get('band'), item.get('comparison')) if x) + ')'
-                                    if item.get('band') or item.get('comparison') else '')
-            lines.append('— ' + label + ': ' + text)
+
+    def named(key, item, text):
+        label = item['name'] + (' (' + ', '.join(str(x) for x in (item.get('band'), item.get('comparison')) if x) + ')'
+                                if item.get('band') or item.get('comparison') else '')
+        return LINE + label + ': ' + text
+    if isinstance(block.get('horizontal'), dict) or isinstance(block.get('vertical'), dict):
+        headings = analysis_headings(plan)
+        horizontal, vertical = block.get('horizontal') or {}, block.get('vertical') or {}
+        if horizontal:
+            lines.append(LINE + headings['horizontal'])
+            for key, item in analysis_slots(plan, 'horizontal').items():
+                text = str((horizontal.get('peers') or {}).get(key) or '').strip()
+                if text:
+                    lines.append(named(key, item, text))
+            if str(horizontal.get('differentiation') or '').strip():
+                lines.append(horizontal['differentiation'].strip())
+        if vertical:
+            lines.append(LINE + headings['vertical'])
+            for key, item in analysis_slots(plan, 'vertical').items():
+                text = str((vertical.get('benchmarks') or {}).get(key) or '').strip()
+                if text:
+                    lines.append(named(key, item, text))
+            for key, label in DIMENSIONS:
+                held = (vertical.get('equivalence') or {}).get(key) or {}
+                if str(held.get('assessment') or '').strip():
+                    lines.append(LINE + label + ' (' + SUPPORT.get(held.get('support'), '') + '): ' + held['assessment'].strip())
+            if str(vertical.get('candidacy') or '').strip():
+                lines.append(vertical['candidacy'].strip())
+    else:  # an Audit written before v1.0.137: one question for every competitor
+        for key, item in (plan.get('contrasts') or {}).items():
+            text = str((block.get('contrasts') or {}).get(key) or '').strip()
+            if text:
+                lines.append(named(key, item, text))
     if str(block.get('conclusion') or '').strip():
         lines.append(block['conclusion'].strip())
     return '\n'.join(lines)

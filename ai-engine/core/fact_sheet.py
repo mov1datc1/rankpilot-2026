@@ -73,13 +73,20 @@ matter it places in the publishable section: a discrepancy of the firm's own for
 field keeps what the firm wrote, no narrative, B9, B10 or C2 states the marked datum, and
 the application asks the firm to resolve it before the definitive sending: it is a
 validation the firm gives, never a defect of the generated text to rewrite.
+A lawyer's or a firm's years_ranked and ranked_since are years of recognition in the
+directory, in ANY band or category: the official source lists the years and no band for a
+past year (band_history: not_published). No text states that a lawyer or a firm has been in
+its current band or category for those years or since that year.
 A lawyer's years_ranked, ranked_since and other_rankings are what the official directory
 states about that lawyer: a ranking in another practice is a credential of that lawyer and
 of the firm, stated as such; it never makes that lawyer ranked in this practice and that
 lawyer is never called undocumented for lacking a ranking here.
 case.market is the official table of this practice as the application retrieved it: the
-firms by band, the direct competitors with the reason they are the comparison (the same
-band, or the entry band for a firm not yet in the table, and the band above), the
+firms by band, the comparison firms with the reason they are the comparison and their
+analysis (horizontal: the firms of the same band, the direct competitors, from which the
+practice is differentiated; vertical: the firms of the band the firm is a candidate for, the
+benchmarks against which the evidence is assessed for equivalence in sophistication,
+complexity, commercial relevance and institutional depth, never for identity of services), the
 categories this table uses for individuals, how many lawyers each holds and the firm's own
 lawyers in it. case.firm_roster_official lists the lawyers of the firm the directory ranks
 in any practice: a matter leader who appears there is a recognised lawyer of that other
@@ -272,7 +279,7 @@ def build(package, strategy=None, development=None, person=None):
             verified[identity(item.get('lawyer_name'))] = str(item['observed_band']).strip()
         if isinstance(item, dict):
             # v1.0.135: what the official directory states about this lawyer beyond this table.
-            facts = {k: item[k] for k in ('years_ranked', 'ranked_since', 'other_rankings') if item.get(k)}
+            facts = {k: item[k] for k in ('years_ranked', 'ranked_since', 'ranked_continuously', 'other_rankings') if item.get(k)}
             if facts:
                 official[identity(item.get('lawyer_name'))] = facts
     decisions = {identity(c.get('name')): c for c in (development or {}).get('candidates', []) if isinstance(c, dict)}
@@ -342,6 +349,11 @@ def build(package, strategy=None, development=None, person=None):
     return sheet
 
 
+def _analysis(comparison):
+    from core.audit_contract import ANALYSIS
+    return ANALYSIS.get(comparison, 'horizontal')
+
+
 def market_facts(package):
     """The official table of this practice and the firm's ranked lawyers, as the research
     retrieved them (v1.0.135). Facts of the directory, never of the firm's work."""
@@ -350,12 +362,19 @@ def market_facts(package):
     facts = {}
     if context.get('status') == 'table_and_universe':
         market = {'firm_in_table': bool(context.get('firm_in_table')), 'firm_bands': context.get('firm_bands') or [],
-                  'direct_competitors': [{k: c.get(k) for k in ('name', 'band', 'comparison')} for c in context.get('competitors') or [] if c.get('comparison')],
+                  'direct_competitors': [{**{k: c.get(k) for k in ('name', 'band', 'comparison')}, 'analysis': _analysis(c.get('comparison')),
+                                          **({'years_ranked': c['recognition'].get('years_ranked'), 'ranked_since': c['recognition'].get('first_year')}
+                                             if isinstance(c.get('recognition'), dict) and c['recognition'].get('years_ranked') else {})}
+                                         for c in context.get('competitors') or [] if c.get('comparison')],
+                  'band_history': 'not_published',
                   'individual_categories': context.get('individual_categories') or [],
                   'ranked_lawyers': [{'category': g.get('category'), 'count': len(g.get('lawyers') or [])} for g in context.get('individuals') or []],
                   'own_lawyers_in_table': context.get('own_lawyers_in_table') or []}
         if context.get('firm_band'):
             market['firm_band'] = context['firm_band']
+        if isinstance(context.get('firm_recognition'), dict) and context['firm_recognition'].get('years_ranked'):
+            market['firm_years_ranked'] = context['firm_recognition']['years_ranked']
+            market['firm_ranked_since'] = context['firm_recognition'].get('first_year')
         if context.get('market_overview'):
             market['market_overview'] = context['market_overview']
         source = context.get('source') or {}

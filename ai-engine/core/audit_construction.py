@@ -19,7 +19,7 @@ import time
 import unicodedata
 from collections import OrderedDict
 from hashlib import sha256
-from typing import List
+from typing import List, Literal
 from pydantic import ConfigDict, Field, create_model
 
 VERSION = 'audit-construction-v1'
@@ -63,20 +63,45 @@ qualitative criteria and no invented scores. Preserve the supplied target or exp
 a proposed change. The comparison with competitors belongs in competitive_position.
 competitive_position: the application prints, above your text, what the official table
 states (the firms of each band, the place of the firm, its ranked lawyers, the
-individual categories, the direct competitors and why they are the comparison). Do
-not restate those facts: analyse them. standing (about 90 words): what that position
-means for the objective (a lawyer ranked for years in a table where the firm is not
-ranked, a firm ranked without ranked individuals, lawyers recognised in other
-practices) and how the position has evolved where the research states it. contrasts:
-one required slot per direct competitor (maximum 45 words each): a capability its
-official commentary names and what THIS portfolio shows or lacks on it. Never
-reproduce a profile without drawing the contrast, never compare by team size, value
-or number of mandates alone, and never say a retrieved commentary does not permit a
-comparison. conclusion (about 90 words): where this practice is stronger than its
-direct competitors, where a competitor is stronger, and the differentiation the
-retrieved information opens. A conclusion never goes beyond what was retrieved, and an
-absence of public evidence is never a lack of capability. Never write that the
-comparison or the public information is limited and never describe a search. When the
+individual categories, the comparison firms with their years of recognition and
+their ranked lawyers). Do not restate those facts: analyse them. standing (about 70
+words): what that position means for the objective (a lawyer ranked for years in a
+table where the firm is not ranked, a firm ranked without ranked individuals,
+lawyers recognised in other practices).
+TWO ANALYSES, TWO QUESTIONS (contrast_slots gives each comparison firm its analysis).
+horizontal - the firms of the firm's own band, its direct competitors. The question:
+what DIFFERENTIATES this practice from each of them. peers: one required slot per
+firm: an element of differentiation of THIS practice against what the official
+commentary credits that firm with (a kind of mandate, of client, of forum, a lawyer
+the directory recognises), naming the mandate or the lawyer that shows it; where
+that firm is credited with a level this portfolio does not reach, say so as a level.
+differentiation: the elements of differentiation against the band as a whole and
+where a direct competitor is stronger.
+vertical - the firms of the band the firm is a candidate for, its benchmarks. The
+question is another one: does the EVIDENCE of this filing support a candidacy for
+that band. Assess EQUIVALENCE in sophistication, complexity, commercial relevance
+and institutional depth, never identity of the services offered: a mandate of this
+portfolio can show the level of a benchmark in a different service, and a
+specialisation that a benchmark offers and this practice does not is not by itself a
+weakness nor a reason to recommend seeking that kind of work. benchmarks: one
+required slot per firm: the LEVEL its official commentary credits it with (the kind
+of client, of forum, of transaction or dispute, the scale) and the mandate or lawyer
+of THIS portfolio that shows an equivalent level, or that the record does not yet
+document one and what evidence would. equivalence: the four dimensions, each with
+its support (supported, partly_supported, not_yet_documented: never "absent", an
+absence of evidence is not an absence of capability) and one sentence naming the
+mandates or lawyers that carry it. candidacy: whether the evidence supports the
+candidacy, in which dimensions it is equivalent and what would document the rest.
+Never reproduce a profile without drawing the conclusion, never compare by team
+size, value or number of mandates alone, and never say a retrieved commentary does
+not permit a comparison. No conclusion goes beyond what was retrieved. Never write
+that the comparison or the public information is limited and never describe a search.
+YEARS: years_ranked, ranked_since and the years printed by the application are years
+of recognition in the directory, in ANY band or category: the source publishes no
+band for a past year. Never write that a lawyer or a firm has held, kept or been in
+its current band or category for those years or since that year ("Band 3 desde
+2018", "mantiene Band 1 desde hace 12 años"): write the years as years in the
+directory, or do not restate them. When the
 application supplies no table (fact_sheet case.market is absent), standing names in
 one sentence the concrete source that could not be read as a material limitation of
 this analysis, and no categorical comparative conclusion is drawn.
@@ -165,8 +190,11 @@ lose on comparative value.
 Every slot states its own maximum word count, computed so the whole Audit stays
 within the executive limit: respect it strictly, prioritising decisive facts.
 gaps (two to five) is the gap analysis: what separates the objective from what this
-filing shows today. Each gap sets what the target band, the table or a named direct
-competitor shows against what this portfolio and these lawyers show, states its basis
+filing shows today. Each gap sets what the target band or the table shows, as a level
+(sophistication, complexity, commercial relevance, institutional depth, individual
+recognition), against what this portfolio and these lawyers show; a service that a
+competitor offers and this practice does not is not by itself a gap, and no action
+recommends seeking a kind of work because a competitor has it. Each gap states its basis
 (fact, inference or hypothesis) and carries the actions that close it. A date, a status or another fact the firm has not
 supplied is a question (next_actions), never a gap, and an action is a decision or a
 piece of work, never a request for information: what the firm must tell us is asked
@@ -476,8 +504,9 @@ def peer_profiles(state):
 
 
 def word_limit(state):
-    """The Audit cap grows with the competitor contrasts it must contain."""
-    return WORD_LIMIT + 60 * len(peer_profiles(state))
+    """The Audit cap grows with the competitor contrasts it must contain and with the register
+    of years and benches the application prints (v1.0.137), which is not prose of the Audit."""
+    return WORD_LIMIT + 60 * len(peer_profiles(state)) + contract.register_words(state)
 
 
 def question_limit(plan):
@@ -558,12 +587,31 @@ def letter_schema(plan):
             f"Concrete sourced tradeoff in Spanish (maximum {words['comparison']} words) between selected " + item['selected'] + ' and reserve '
             + item['alternative'] + ', with facts and status on BOTH sides, ending with why the selected matter was preferred and what would change that. No menor/mayor escala.', words['comparison'] * 11)
             for key, item in plan['comparisons'].items()}), ...)
-    competitive = {'standing': _text('What the position in the official table means for the objective, in Spanish (about 90 words). The application prints the facts of the table above this text: analyse them, do not restate them.', 1300),
-                   'conclusion': _text('Competitive conclusion in Spanish (about 90 words): where this practice is stronger than its direct competitors, where a competitor is stronger, and the differentiation the retrieved information opens. Never beyond what was retrieved.', 1300)}
-    if plan.get('contrasts'):
-        competitive['contrasts'] = (_strict('AuditContrasts', {key: _text(
-            f"Contrast with {item['name']} in Spanish (maximum {words['contrast']} words): a capability its official commentary names and what THIS portfolio shows or lacks on it.", words['contrast'] * 11)
-            for key, item in plan['contrasts'].items()}), ...)
+    competitive = {'standing': _text('What the position in the official table means for the objective, in Spanish (about 70 words). The application prints the facts of the table above this text: analyse them, do not restate them. Years ranked are years in the directory, never years in the current band.', 1100)}
+    horizontal, vertical = contract.analysis_slots(plan, 'horizontal'), contract.analysis_slots(plan, 'vertical')
+    if horizontal:
+        competitive['horizontal'] = (_strict('AuditHorizontal', {
+            'peers': (_strict('AuditPeers', {key: _text(
+                f"HORIZONTAL, direct competitor {item['name']} ({item.get('band')}), in Spanish (maximum {words['contrast']} words): what differentiates THIS practice from it. An element of differentiation against what its official commentary credits it with, naming the mandate or lawyer of this portfolio that shows it; where it is credited with a level this portfolio does not reach, say so as a level, never as a missing service.", words['contrast'] * 11)
+                for key, item in horizontal.items()}), ...),
+            'differentiation': _text('Horizontal conclusion in Spanish (about 50 words): the elements of differentiation of this practice against the firms of its own band, and where a direct competitor is stronger. Never beyond what was retrieved.', 800)}), ...)
+    if vertical:
+        bands = ', '.join(dict.fromkeys(str(item.get('band')) for item in vertical.values() if item.get('band'))) or 'the band above'
+        dimension = lambda name, meaning: (_strict('AuditEquivalence' + name.title().replace('_', ''), {
+            'support': (Literal['supported', 'partly_supported', 'not_yet_documented'], Field(description=f'Whether the record of THIS filing shows a level of {meaning} equivalent to the firms of {bands}. not_yet_documented: the record does not show it yet; never a statement that the capability is absent.')),
+            'assessment': _text(f'{name.replace("_", " ")} in Spanish (maximum 30 words): the level of {meaning} the firms of {bands} are credited with against the mandates or lawyers of this portfolio that show an equivalent level, by name; or what evidence would document it. Equivalence of level, never identity of services.', 380)}), ...)
+        competitive['vertical'] = (_strict('AuditVertical', {
+            'benchmarks': (_strict('AuditBenchmarks', {key: _text(
+                f"VERTICAL, benchmark {item['name']} ({item.get('band')}), in Spanish (maximum {words['contrast']} words): the LEVEL its official commentary credits it with (kind of client, forum, transaction or dispute, scale) and the mandate or lawyer of THIS portfolio that shows an equivalent level, even in a different service; or that the record does not yet document one and what evidence would. A service this practice does not offer is not a weakness.", words['contrast'] * 11)
+                for key, item in vertical.items()}), ...),
+            'equivalence': (_strict('AuditEquivalence', {
+                'sophistication': dimension('sophistication', 'legal sophistication (novel questions, mechanisms designed, technical difficulty)'),
+                'complexity': dimension('complexity', 'complexity (jurisdictions, forums, parties, stages, interlocking regimes)'),
+                'commercial_relevance': dimension('commercial_relevance', 'commercial relevance (what was at stake for the client and its market, the standing of the clients)'),
+                'institutional_depth': dimension('institutional_depth', 'institutional depth (lawyers the directory recognises, leadership beyond one person, breadth of the bench shown in the mandates)')}), ...),
+            'candidacy': _text(f'Vertical conclusion in Spanish (about 50 words): whether the evidence of this filing supports a candidacy for {bands}; in which dimensions it is equivalent and what would document the rest. Never an identity of services, never a promise of a result.', 800)}), ...)
+    if not horizontal and not vertical:
+        competitive['conclusion'] = _text('Competitive conclusion in Spanish (about 90 words): what the table and the research allow to conclude about the position of this practice and the differentiation the retrieved information opens. Never beyond what was retrieved.', 1300)
     return _strict('ConstructedAudit', {
         'executive_assessment': _text(f'Executive verdict in Spanish (about {executive_words(plan)} words): the conclusions of the Audit, not a summary of the Submission.', executive_chars(plan)),
         'competitive_position': (_strict('AuditCompetitivePosition', competitive), ...),
@@ -623,6 +671,7 @@ def audit_view(state, plan=None):
             'exclusion_slots': plan.get('exclusions') or {},
             'selection_question_slots': {key: item['question'] for key, item in (plan.get('selection_questions') or {}).items()},
             'peer_profiles': plan.get('peers') or [], 'contrast_slots': plan.get('contrasts') or {},
+            'analyses_printed_by_the_application': {k: v for k, v in contract.analysis_headings(plan).items() if v},
             'table_facts_printed_by_the_application': contract.table_lines(state),
             'validations_asked_by_the_application': [item['message'] for item in pending_validations.build(package, strategy)],
             'selection_advisories': state.get('selection_advisories', []),
@@ -853,9 +902,23 @@ def slot_texts(plan, content):
     for key in ('standing', 'conclusion'):
         if str(competitive.get(key) or '').strip():
             yield 'competitive_position/' + key, competitive[key], None
-    for key in plan.get('contrasts') or {}:
+    for key in plan.get('contrasts') or {}:  # an Audit written before the two analyses
         if str((competitive.get('contrasts') or {}).get(key) or '').strip():
             yield 'competitive_position/contrasts/' + key, competitive['contrasts'][key], None
+    horizontal, vertical = competitive.get('horizontal') or {}, competitive.get('vertical') or {}
+    for key in contract.analysis_slots(plan, 'horizontal'):
+        if str((horizontal.get('peers') or {}).get(key) or '').strip():
+            yield 'competitive_position/horizontal/peers/' + key, horizontal['peers'][key], None
+    if str(horizontal.get('differentiation') or '').strip():
+        yield 'competitive_position/horizontal/differentiation', horizontal['differentiation'], None
+    for key in contract.analysis_slots(plan, 'vertical'):
+        if str((vertical.get('benchmarks') or {}).get(key) or '').strip():
+            yield 'competitive_position/vertical/benchmarks/' + key, vertical['benchmarks'][key], None
+    for key, _ in contract.DIMENSIONS:
+        if str(((vertical.get('equivalence') or {}).get(key) or {}).get('assessment') or '').strip():
+            yield 'competitive_position/vertical/equivalence/' + key + '/assessment', vertical['equivalence'][key]['assessment'], None
+    if str(vertical.get('candidacy') or '').strip():
+        yield 'competitive_position/vertical/candidacy', vertical['candidacy'], None
     for key in plan['portfolio']:
         built = content['portfolio'][key]
         if isinstance(built, str):
@@ -1173,8 +1236,10 @@ def repair(state, plan, content, defects, invoke, trace):
     keys = {f'R{i+1:02d}': path for i, path in enumerate(targets)}
     limits = {'executive_assessment': executive_chars(plan), 'argument': 1600, 'exclusions': 2400, 'other_reserves': 500,
               'standing': 1300, 'conclusion': 1300, 'gap': 560, 'action': 420, 'why': 300, 'to_document': 420}
+    limits.update(differentiation=800, candidacy=800, standing=1100)
+    limit = lambda path: 380 if '/equivalence/' in path else limits.get(path.split('/')[-1], 700)
     schema = _strict('AuditSlotRepair', {key: _text('Corrected Spanish text for ' + str(targets[path]['label']) + '.',
-                     limits.get(path.split('/')[-1], 700)) for key, path in keys.items()})
+                     limit(path)) for key, path in keys.items()})
     payload = {'slots': {key: {'slot': path, **targets[path]} for key, path in keys.items()},
                'lawyers': [{k: p.get(k) for k in ('name', 'fullName', 'role', 'isPartner')} for p in state['package'].get('lawyers', [])]}
     result, trace = invoke({**state, 'trace': trace, 'rag_disabled': True}, 'writer', schema, REPAIR_TASK, payload)

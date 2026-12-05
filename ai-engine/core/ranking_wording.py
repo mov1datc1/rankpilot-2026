@@ -52,7 +52,9 @@ def directory_record(state,name):
     if not row:return ''
     clauses=[]
     if row.get('years_ranked') and str(row.get('status') or '') in VERIFIED:
-        clauses.append(str(row['years_ranked'])+' años en el directorio'+(', desde '+str(row['ranked_since']) if row.get('ranked_since') else ''))
+        # v1.0.137: years of recognition, in any band; the source gives no band for a past year.
+        clauses.append(str(row['years_ranked'])+' años en el directorio'+(', desde '+str(row['ranked_since']) if row.get('ranked_since') else '')
+                       +(', sin interrupción' if row.get('ranked_continuously') else ''))
     for other in row.get('other_rankings') or []:
         clauses.append(str(other.get('category'))+' en '+str(other.get('practice'))+' ('+str(other.get('jurisdiction'))+')'
                        +(', '+str(other['years_ranked'])+' años en el directorio' if other.get('years_ranked') else ''))

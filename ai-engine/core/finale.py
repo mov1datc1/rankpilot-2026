@@ -110,9 +110,13 @@ answers: what does the current coverage fail to reflect, and what proves it?
 C2 is written after the firm's internal analysis of the case. audit carries its
 conclusions (internal and in Spanish: never quote or translate it, never mention an
 audit, an analysis, a rating or a gap): verdict (the position, the objective it
-recommends, the main strength), position_in_the_table, competitive_conclusion and
-contrasts (where this practice differs from the firms it is compared with) and
-weaknesses_found (what the analysis found missing). evidence lists the selected mandates,
+recommends, the main strength), position_in_the_table,
+differentiation_from_the_firms_of_the_same_band (what sets this practice apart from its
+direct competitors), equivalence_with_the_band_above and candidacy_for_the_band_above
+(whether the evidence shows a level equivalent to the higher band in sophistication,
+complexity, commercial relevance and institutional depth: support says how far each
+dimension is carried), contrasts (firm by firm; competitive_conclusion in an earlier
+analysis) and weaknesses_found (what the analysis found missing). evidence lists the selected mandates,
 strongest first: hero marks the mandate that proves the case best, audit_evidence is the
 analysis' rating of each record (solid, under_documented, weak) and audit_assessment says
 what the mandate proves for the positioning. When audit is empty, argue from the hero and
@@ -137,9 +141,11 @@ the mandates in evidence.
     not verified: never state as a fact whether the firm or a lawyer appears in a table, at
     what position, or what the current coverage says; speak of the firm's own reading
     ("we consider that ...").
-(b) THE ARGUMENT IS THE ANALYSIS' ARGUMENT. Build it from the differentiation in
-    competitive_conclusion and contrasts and from the main strength in the verdict, the
-    strongest point first, each point proved by the hero and by mandates rated solid: a
+(b) THE ARGUMENT IS THE ANALYSIS' ARGUMENT. Build it from the differentiation
+    (differentiation_from_the_firms_of_the_same_band, or competitive_conclusion and
+    contrasts), from the dimensions of equivalence_with_the_band_above whose support is
+    supported or partly_supported (a dimension not_yet_documented carries no point) and
+    from the main strength in the verdict, the strongest point first, each point proved by the hero and by mandates rated solid: a
     mandate in a clause chosen for that point (what was done, its result or current stage,
     why it matters), never a summary of a matter. The hero is always part of the argument.
     A mandate rated under_documented or weak, or one with record_disagrees_on, never
@@ -424,11 +430,21 @@ def diagnosis(state):
                          **({'record_disagrees_on': disagrees} if disagrees else {})})
     competitive = content.get('competitive_position') or {}
     names = slots.get('contrasts') or {}
+    # v1.0.137: the Audit carries two analyses. The differentiation from the firms of the
+    # firm's own band and the equivalence with the firms of the band it is a candidate for
+    # are the two halves of the case C2 makes; an Audit written before has one conclusion.
+    horizontal, vertical = competitive.get('horizontal') or {}, competitive.get('vertical') or {}
+    equivalence = [{'dimension': key, 'support': held.get('support'), 'assessment': held.get('assessment')}
+                   for key, held in (vertical.get('equivalence') or {}).items() if isinstance(held, dict) and held.get('assessment')]
     found = {'verdict': content.get('executive_assessment') or letter.get('executive_assessment') or '',
              'position_in_the_table': competitive.get('standing') or '',
              'competitive_conclusion': competitive.get('conclusion') or '',
+             'differentiation_from_the_firms_of_the_same_band': horizontal.get('differentiation') or '',
+             'equivalence_with_the_band_above': equivalence,
+             'candidacy_for_the_band_above': vertical.get('candidacy') or '',
              'contrasts': [{'competitor': (names.get(key) or {}).get('name') or key, 'contrast': text}
-                           for key, text in (competitive.get('contrasts') or {}).items() if text],
+                           for group in (competitive.get('contrasts') or {}, horizontal.get('peers') or {}, vertical.get('benchmarks') or {})
+                           for key, text in group.items() if text],
              'weaknesses_found': [g.get('gap') for g in content.get('gaps') or [] if isinstance(g, dict) and g.get('gap')],
              'mandates': mandates}
     return {k: v for k, v in found.items() if v}

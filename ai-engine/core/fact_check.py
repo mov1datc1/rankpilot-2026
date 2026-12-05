@@ -354,8 +354,39 @@ NOT_FOUND_ES = re.compile(r'\bno encontr[oó] (?:una )?coincidencia\b|\bsin coin
 LOG_ES = re.compile(r'\bconsulta acotada\b|\bcoincidencia exacta\b|\bno (?:la |lo )?confirma ni (?:la |lo )?descarta\b|\besta unidad\b|\bdecisiones vigentes\b', re.I)
 
 
+# v1.0.137 (the owner's review of 4 Dec 2026, point 7): total years of recognition in the
+# directory are not years in a specific band. The official profiles list the years in which a
+# lawyer or a firm was ranked and no band for any past year, so a tenure in a band has no
+# evidence. On a real case the Audit turned a lawyer's years in the directory into years in
+# that lawyer's current category. Narrow on purpose: a band or category tied to a duration.
+_BAND = (r'(?:band\s*\d|banda\s*\d|tier\s*\d|senior\s+states(?:people|person|man|woman|men)|eminent\s+practitioners?|'
+         r'up\s+and\s+coming|star\s+(?:associates?|individuals?)|associates?\s+to\s+watch|spotlight\s+table)')
+_SINCE = r'(?:desde\s+(?:hace\s+)?(?:el\s+a[nñ]o\s+)?\d+(?:\s+a[nñ]os)?|durante\s+(?:los\s+[uú]ltimos\s+|m[aá]s\s+de\s+)?\d+\s+a[nñ]os|(?:hace|por|tras|a\s+lo\s+largo\s+de)\s+(?:m[aá]s\s+de\s+)?\d+\s+a[nñ]os|\(\d+\s+a[nñ]os\))'
+BAND_TENURE = re.compile(r'(?:' + _BAND + r'(?P<gap>[^.;:\n]{0,45}?)' + _SINCE + r'|\d+\s+a[nñ]os\s+(?:consecutivos\s+|seguidos\s+)?(?:en|como|de)\s+(?:la\s+)?(?:categor[ií]a\s+)?' + _BAND
+                         + r'|desde\s+(?:hace\s+\d+\s+a[nñ]os|\d{4})\s+(?:en|como)\s+' + _BAND + r')', re.I)
+_DIRECTORY = re.compile(r'(?i)directorio|gu[ií]a|tabla|reconoc|ranking|clasificad|chambers|legal\s*500')
+_FIRM_SAYS = re.compile(r'(?i)seg[uú]n\s+la\s+firma|la\s+firma\s+(?:declara|indica|afirma|se[nñ]ala)')
+
+
+def band_tenure(text):
+    """Passages that state a tenure in a band or category: ["Band 2 desde 2010", ...]."""
+    found = []
+    for sentence in _sentences(text):
+        if _FIRM_SAYS.search(sentence):
+            continue
+        for m in BAND_TENURE.finditer(sentence):
+            if m.group('gap') is not None and _DIRECTORY.search(m.group('gap')):
+                continue  # "Band 2 y en el directorio desde 2010": the years are of the directory
+            found.append(' '.join(m.group(0).split()))
+    return found
+
+
 def audit_findings(package, development, texts):
     """texts: (slot_path, text, subject) as audit_construction.slot_texts yields them."""
+    # slot_texts is a generator and every check below reads all the slots. Since v1.0.134 the
+    # first loop exhausted it, so on a real Audit only that check ran: leading-is-not-executing,
+    # declared rankings, internal vocabulary and the firm's own request were never checked.
+    texts = list(texts)
     out = []
     register = {m.get('id'): m for m in package.get('matters', [])}
     status = {identity(i.get('lawyer_name')): str(i.get('status') or '') for i in ((package.get('ranking_verification') or {}).get('individuals') or []) if isinstance(i, dict)}
@@ -367,6 +398,10 @@ def audit_findings(package, development, texts):
         hit = CATEGORY_QUESTION.search(str(text or ''))
         if hit:
             out.append(_finding('ranking', path, f'Pide a la firma un dato del directorio («{hit.group(0)}»). Las categorías de una tabla las investiga Rankings Decoded' + (f' (esta tabla usa: {categories})' if categories else '') + ': retira la pregunta y, si procede, nombra la categoría.'))
+    for path, text, _ in texts:
+        for passage in band_tenure(text):
+            out.append(_finding('ranking', path, f'Afirma una permanencia en una banda o categoría («{passage}»). El directorio publica los años en que un abogado o una firma '
+                                                 'figuran clasificados, no la banda de cada año: escribe esos años como años en el directorio, en cualquier banda, o no los repitas.'))
     for path, text, _ in texts:
         for m in LOG_ES.finditer(str(text or '')):
             out.append(_finding('log', path, f'Describe la mecánica de una búsqueda o usa vocabulario interno de la herramienta («{m.group(0)}»). El Audit presenta la conclusión y, si algo falta por investigar, dice que está pendiente para Rankings Decoded; nunca relata la consulta.'))
