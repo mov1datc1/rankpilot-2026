@@ -45,7 +45,16 @@ REVIEWED = ('leadership', 'evidence_gaps', 'executive_assessment', 'competitive_
 MAX_QUESTIONS = 8
 
 BASIS = {'fact': 'hecho acreditado', 'inference': 'inferencia del análisis', 'hypothesis': 'hipótesis por confirmar'}
-EVIDENCE = {'solid': 'sólida', 'under_documented': 'insuficientemente documentada', 'weak': 'débil'}
+EVIDENCE = {'solid': 'sólida', 'under_documented': 'insuficientemente documentada', 'weak': 'débil',
+            # v1.0.137: decided by the application when the record gives two versions of one fact.
+            'contradictory': 'información contradictoria por aclarar'}
+# v1.0.137 (owner's review of 4 Dec 2026, point 3): a matter left out is in one of three
+# situations, and only the last is a definitive exclusion. An absence of evidence is not an
+# absence of relevant work.
+SITUATION = {'potential': 'con potencial estratégico; evidencia por ampliar',
+             'contradictory': 'información contradictoria por aclarar',
+             'not_relevant': 'sin relevancia para esta práctica, según el propio expediente'}
+PROVISIONAL = 'Queda fuera de esta versión de forma provisional, pendiente de la firma.'
 HORIZONS = (('before_filing', 'Antes de presentar'), ('next_cycle', 'Próximo ciclo de investigación'),
             ('long_term', 'Medio y largo plazo'))
 PRIORITY = {'high': 'alta', 'medium': 'media'}
@@ -76,6 +85,16 @@ class Gap(BaseModel):
     gap: str = Field(min_length=1, max_length=560, description='One gap between the objective and what this filing shows today, in Spanish (maximum 55 words): what the target band, the table or a named direct competitor shows, against what this portfolio and these lawyers show. Concrete and of this firm only. A date, a status or another fact the firm has not supplied is a question of next_actions, never a gap; a limitation of the tool is never a gap.')
     basis: Literal['fact', 'inference', 'hypothesis'] = Field(description='fact: both sides are stated by the record or the research; inference: a conclusion this analysis draws from them; hypothesis: plausible and still to be confirmed. An absence of public evidence is never a fact about the capability.')
     actions: List[Step] = Field(min_length=1, max_length=3, description='The actions that close THIS gap, most important first.')
+
+
+class Inconsistency(BaseModel):
+    """v1.0.137: an inconsistency of the record that the Audit itself states has its question.
+    An instruction to ask about it was not enough on a real case: the Audit said that the
+    leadership of a reserve mandate needed clarification and asked nothing."""
+    model_config = ConfigDict(extra='forbid')
+    matter: str = Field(min_length=1, max_length=120, description='The mandate (client name) or the lawyer the inconsistency concerns.')
+    versions: str = Field(min_length=1, max_length=420, description='The competing versions exactly as the record gives them, in Spanish (maximum 40 words): what one passage or field says and what the other says.')
+    question: str = Field(min_length=1, max_length=420, description='The question to the firm that would settle it and recover what it is worth, in Spanish (maximum 40 words): which version is right and the fact or document that shows it.')
 
 
 def table_lines(state):

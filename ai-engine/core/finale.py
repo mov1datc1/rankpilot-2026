@@ -73,7 +73,8 @@ matter, and B10 (supplied as already_said) already presents the practice.
    most three proofs; never a sentence or paragraph that tells a matter, never a list
    of matters, never "was part of the team" more than once.
    The lawyer is the subject only of their own role in the proof (role, lead): leading,
-   directing, advising. What the source says the team or the firm did (team_work: the
+   directing, advising. own_part, when present, is the part of the work the record puts in
+   this lawyer's hands by name: state it as theirs. What the source says the team or the firm did (team_work: the
    response, the arguments, the drafting) stays the team's work: "he leads the challenge,
    in which the team argued that ...", never "he leads the challenge, advancing
    arguments that ..." nor "he argued that ...".
@@ -311,9 +312,14 @@ def _first_sentences(text, n=2, cap=70):
 
 
 def proofs_for(package, development, candidate, limit):
-    """The lawyer's strongest own mandates: led work first, then the plan's order."""
+    """The lawyer's strongest own mandates: led work first, then the mandates in which the
+    record puts a defined part of the work in the lawyer's hands by name (v1.0.137), then the
+    plan's order."""
+    from core.fact_sheet import matter_roles
+    from core.role_evidence import identity
     narratives = {m.get('matter_id'): m for m in development.get('matters', [])}
     order = {m.get('matter_id'): i for i, m in enumerate(development.get('matters', []))}
+    roles, person = matter_roles(package), identity(candidate.get('name'))
     seen, ranked = set(), []
     for position, support in enumerate(candidate.get('supporting_matters') or []):
         mid = support.get('matter_id')
@@ -323,14 +329,15 @@ def proofs_for(package, development, candidate, limit):
         role = str(support.get('personal_role') or '')
         clause = str(support.get('proof_clause') or '')
         lead = bool(LEAD.search(role)) and not re.search(r'\bteam\b', role, re.I)
-        ranked.append((0 if lead else 1, order.get(mid, 99), position, mid, role, clause))
-    ranked.sort()
+        parts = ((roles.get(mid) or {}).get('technical') or {}).get(person) or []
+        ranked.append((0 if lead else 1 if parts else 2, order.get(mid, 99), position, mid, role, clause, parts))
+    ranked.sort(key=lambda item: item[:3])
     proofs = []
-    for lead, _, _, mid, role, clause in ranked[:limit]:
+    for lead, _, _, mid, role, clause, parts in ranked[:limit]:
         matter = _matter(package, mid)
         narrative = narratives.get(mid, {})
         proofs.append({'id': f'P{len(proofs) + 1}', 'matter_id': mid, 'client': _public_name(package, matter),
-                       'role': role, 'lead': lead == 0,
+                       'role': role, 'lead': lead == 0, **({'own_part': parts} if parts else {}),
                        'proof': clause or _first_sentences(narrative.get('text') or _source_lines(matter)),
                        'team_work': team_work(matter),
                        'result_or_stage': (narrative.get('completion_status') or '')[:300]})

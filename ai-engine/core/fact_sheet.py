@@ -20,12 +20,19 @@ VERSION = 'fact-sheet-v1'
 ROLES = ('development', 'repair', 'writer', 'field_reviewer', 'editor')
 RULE = ('''FACT SHEET: fact_sheet is the application's record of this case's confirmed
 facts, read from the reviewed sources: each client's publication status, who leads
-a mandate alone, who co-leads it and with whom, who is a team member, titles,
+a mandate alone, who co-leads it and with whom, who holds a technical responsibility in
+it, who is a team member, titles,
 department headship, declared and verified rankings, department size, the supplied
 target and, when present, the current nomination decisions. Wherever your text
 states one of these facts it must agree with fact_sheet: a lawyer "leads" a mandate
 only when it is in leads_alone, "co-leads" it when it is in co_leads, and took part
-in it when it is in team_member; a client is confidential only when its publication
+in it when it is in team_member. technical_responsibility lists the mandates in which the
+record puts a defined part of the work in that lawyer's hands by name without that lawyer
+leading the mandate: state it as that responsibility ("was responsible for the
+transfer-pricing analysis"), above taking part and never as leadership of the mandate;
+own_parts are the parts the record attributes by name to a lawyer who leads. These are four
+levels of a lawyer's role (leads alone, co-leads, holds a specialised technical
+responsibility, took part) and none is ever written as a higher one; a client is confidential only when its publication
 is confidential; a category is stated only as the current decision gives it; a
 department head is named only with the words case.department_heads gives, and when
 an entry carries not_confirmed_as the form gives an incomplete name and does not
@@ -61,6 +68,11 @@ not relate to each other (the legal nature or basis of a proceeding in the narra
 institution or a place in a form cell): each one stays where the source puts it, none is
 removed or replaced by a generic expression, no sentence joins them into a single statement
 the source never makes, and the Audit asks the firm once to confirm how they relate.
+A client entry's confidential_marks are data the firm itself marks confidential inside a
+matter it places in the publishable section: a discrepancy of the firm's own form. The form
+field keeps what the firm wrote, no narrative, B9, B10 or C2 states the marked datum, and
+the application asks the firm to resolve it before the definitive sending: it is a
+validation the firm gives, never a defect of the generated text to rewrite.
 A lawyer's years_ranked, ranked_since and other_rankings are what the official directory
 states about that lawyer: a ranking in another practice is a credential of that lawyer and
 of the firm, stated as such; it never makes that lawyer ranked in this practice and that
@@ -173,7 +185,10 @@ def matter_roles(package):
             lead_roster = [k for k in dict.fromkeys(p.get('roster') for p in facts['leads']) if k]
             result[matter.get('id')] = {
                 'lead': [p['name'] for p in facts['leads']], 'lead_roster': lead_roster,
-                'team_roster': [k for k in dict.fromkeys(p.get('roster') for p in facts['team']) if k and k not in lead_roster]}
+                'team_roster': [k for k in dict.fromkeys(p.get('roster') for p in facts['team']) if k and k not in lead_roster],
+                # v1.0.137: {roster key: [parts of the work the record puts in that lawyer's hands by name]}
+                'technical': {key: [t['part'] for t in facts.get('technical') or [] if t.get('roster') == key]
+                              for key in dict.fromkeys(t.get('roster') for t in facts.get('technical') or []) if key}}
         return result
     roster = {identity(p.get('name') or p.get('fullName')): (p.get('name') or p.get('fullName'))
               for p in package.get('lawyers', []) if identity(p.get('name') or p.get('fullName'))}
@@ -185,7 +200,8 @@ def matter_roles(package):
         result[matter.get('id')] = {
             'lead': [roster.get(roster_match(n, roster), n) for n in lead],
             'lead_roster': lead_roster,
-            'team_roster': [key for key in dict.fromkeys(roster_match(n, roster) for n in team) if key and key not in lead_roster]}
+            'team_roster': [key for key in dict.fromkeys(roster_match(n, roster) for n in team) if key and key not in lead_roster],
+            'technical': {}}
     return result
 
 
@@ -233,6 +249,9 @@ def build(package, strategy=None, development=None, person=None):
     if target:
         matters = [m for m in matters if target in roles[m.get('id')]['lead_roster'] + roles[m.get('id')]['team_roster']]
     label = {m.get('id'): ' '.join(str(m.get('client_name') or m.get('client') or m.get('name') or m.get('id')).split()).strip(' |') for m in matters}
+    from core import pending_validations
+    # v1.0.137: data the firm marks confidential inside a publishable matter.
+    marks = {m.get('id'): [{'where': where, 'text': text} for where, text in pending_validations.confidential_marks(package, m)] for m in matters}
     clients = [{'matter_id': m.get('id'), 'client': label[m.get('id')], 'publication': publication(m),
                 **({'other_names': m['client_other_names']} if m.get('client_other_names') else {}),
                 **({'value': 'the amount of the matter value is confidential: never state that amount, its range or its order of magnitude in B9, B10 or C2; a qualitative characterisation the source supports (substantial, significant, high-value) is permitted. Results, percentages and the other documented facts of the mandate are not restricted by this'} if re.match(r'\s*confiden', str(m.get('value') or ''), re.I) else {}),
@@ -241,6 +260,7 @@ def build(package, strategy=None, development=None, person=None):
                 **({'cross_border_question': 'the form answers that this matter is not cross-border, but the record says: "' + m['cross_border_doubt'] + '". The Audit asks the firm to confirm; the Submission keeps the form answer and never narrates the discrepancy'} if m.get('cross_border_doubt') else {}),
                 **({'contested_facts': [{'subject': c.get('subject'), 'version_a': c.get('quote_a'), 'version_b': c.get('quote_b')} for c in m['contested_facts']]} if m.get('contested_facts') else {}),
                 **({'points_to_clarify': [{'subject': c.get('subject'), 'passage_a': c.get('quote_a'), 'passage_b': c.get('quote_b')} for c in m['points_to_clarify']]} if m.get('points_to_clarify') else {}),
+                **({'confidential_marks': marks[m.get('id')]} if marks.get(m.get('id')) else {}),
                 **({'selection': dispositions[m.get('id')]} if dispositions.get(m.get('id')) else {})} for m in matters]
     head_names = [str(h.get('name')).strip() for h in ((package.get('filing_details') or {}).get('heads') or package.get('departmentHeads') or [])
                   if isinstance(h, dict) and identity(h.get('name'))]
@@ -286,15 +306,21 @@ def build(package, strategy=None, development=None, person=None):
         if key in verified:
             entry['verified_ranking'] = verified[key] + ' (verified by the application in the official table)'
         entry.update(official.get(key) or {})
-        alone, shared, team = [], [], []
+        alone, shared, team, technical, own = [], [], [], [], []
         for m in matters:
             role = roles[m.get('id')]
+            parts = (role.get('technical') or {}).get(key) or []
             if key in role['lead_roster']:
                 others = [n for n in role['lead'] if identity(n) != key]
                 (shared.append({'client': label[m.get('id')], 'with': others}) if others else alone.append(label[m.get('id')]))
+                own += [{'client': label[m.get('id')], 'part': part} for part in parts]
+            elif parts:
+                technical += [{'client': label[m.get('id')], 'part': part} for part in parts]
             elif key in role['team_roster']:
                 team.append(label[m.get('id')])
-        entry.update(leads_alone=alone, co_leads=shared, team_member=team)
+        entry.update(leads_alone=alone, co_leads=shared, technical_responsibility=technical, team_member=team)
+        if own:
+            entry['own_parts'] = own
         decision = decisions.get(key)
         if decision:
             entry['current_decision'] = {'recommendation': decision.get('recommendation'), 'category': decision.get('suggested_ranking')}

@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 from core.client_identity import GENERIC, NAME_END, clean_name, is_legal_form
 from core.role_evidence import identity
 
-VERSION = 'case-register-v3'
+VERSION = 'case-register-v4'
 # v1.0.127: v2 adds material_conflicts, so a case read as v1 is read again before
 # its next NEW generation. A v1 reading stays usable for a job already running
 # and for documents already saved; it simply carries no conflicts.
@@ -36,7 +36,11 @@ VERSION = 'case-register-v3'
 # fact from statements about DIFFERENT facts that the record does not relate (the legal nature
 # of a proceeding and the institution that administers it). v2 called both a conflict and no
 # section could state either.
-READABLE = ('case-register-v1', 'case-register-v2', VERSION)
+# v1.0.137 (owner's review of 4 Dec 2026, point 4): v4 also reads the defined part of the work
+# that a matter record puts in a lawyer's hands by name, so that a lawyer's role in a mandate
+# has four levels (leads alone, co-leads, holds a specialised technical responsibility, took
+# part) instead of three. An earlier reading carries no such responsibility.
+READABLE = ('case-register-v1', 'case-register-v2', 'case-register-v3', VERSION)
 
 # Answers that mean "no value". Typed by users in wizard fields ("na") or
 # written by firms in form cells; they are never a name or a contact.
@@ -121,6 +125,12 @@ class Person(BaseModel):
     quote: str = Field(description='The shortest literal excerpt of this matter record that names this person in this role.')
 
 
+class Responsibility(BaseModel):
+    name: str = Field(description='The full name exactly as written in the quote.')
+    part: str = Field(description='The defined part of the legal work that the quote puts in this person\'s hands, copied exactly from the quote (at most 14 words): "the transfer-pricing analysis", "the drafting of the appeal", "the negotiations with the tax authority".')
+    quote: str = Field(description='The shortest literal excerpt of this matter record that names this person and that part of the work.')
+
+
 # A reading made before v3 has no kind. The nature of a proceeding against its institution or
 # seat was the only such pair v2 was told to report; everything else it reported was one fact.
 _DIFFERENT_FACTS = re.compile(r'(?i)\b(?:forum|for[oa]|seat|sede|institution|instituci[oó]n|legal basis|basis|fundamento|nature|naturaleza|arbitra\w*)\b')
@@ -144,6 +154,7 @@ class MatterFacts(BaseModel):
     matter_id: str
     leads: List[Person] = Field(description='Firm lawyers who lead or co-lead this mandate: everyone named in lead_partner_cell, and any firm lawyer the narrative states led or leads it. People named in different places are co-leads, not a conflict.')
     team: List[Person] = Field(description='Other firm lawyers named as team members (team_cell or narrative), excluding the leads.')
+    technical: List[Responsibility] = Field(description='Firm lawyers to whom THIS matter record attributes, by name, responsibility for a defined part of the legal work (an analysis, a workstream, a filing, a negotiation, the coordination of a front), whether or not they lead the mandate. Only what the record states of that person by name: a title, a place in the lead or team cell, or what the team or the firm did attributes nothing to a person. Empty when there is none.')
     status: Literal['ongoing', 'completed', 'unknown']
     completion_year: int = Field(description='Year the mandate ended; 0 when ongoing or not stated.')
     completion_month: int = Field(description='Month 1-12 the mandate ended; 0 when not stated.')
@@ -321,7 +332,7 @@ def rules_matter(matter, people, period):
     team = [p for p in team if identity(p['name']) not in lead_keys and p['roster'] not in lead_keys]
     status, year, month = _completion(matter.get('completionDate'))
     restriction = RESTRICTION.search(other_information(matter) + '\n' + str(matter.get('source_excerpt') or ''))
-    return {'leads': leads, 'team': team, 'status': status, 'completion': {'year': year, 'month': month, 'quote': str(matter.get('completionDate') or '')},
+    return {'leads': leads, 'team': team, 'technical': [], 'status': status, 'completion': {'year': year, 'month': month, 'quote': str(matter.get('completionDate') or '')},
             'in_research_period': in_period(status, year, month, period),
             'public_use_restricted': bool(restriction),
             'restriction_quote': restriction.group(0) if restriction else ''}
@@ -432,6 +443,19 @@ def validate(reading, package):
         keys = {identity(p['name']) for p in entry['leads']} | {p['roster'] for p in entry['leads'] if p['roster']}
         entry['team'] = [p for p in merge_people(entry['team'], persons(item.get('team')))
                          if identity(p['name']) not in keys and p['roster'] not in keys and not any(same_person(p, q) for q in entry['leads'])]
+        # v1.0.137: a defined part of the work that the record puts in a person's hands by name.
+        # Kept only when the quote is literal and contains both the name and the part.
+        technical = []
+        for held in item.get('technical') or []:
+            name, part, said = (' '.join(str(held.get(k) or '').split()) for k in ('name', 'part', 'quote'))
+            if (placeholder(name) or not person_like(name) or len(part.split()) < 2 or len(part.split()) > 18
+                    or not _literal(said, sources) or not _literal(name, said) or not _literal(part, said)):
+                rejected.append('responsibility not found in matter ' + matter['id'][:8] + ': ' + name[:60])
+                continue
+            key = match_roster(name, people, variants)
+            if not any(t['part'] == part and (t['roster'] == key if key else identity(t['name']) == identity(name)) for t in technical):
+                technical.append({'name': name, 'roster': key, 'part': part, 'quote': said})
+        entry['technical'] = technical
         status, year, month = item.get('status'), int(item.get('completion_year') or 0), int(item.get('completion_month') or 0)
         quote = str(item.get('completion_quote') or '')
         if status in ('ongoing', 'completed') and (not quote or _literal(quote, sources)) and (status == 'ongoing' or 1950 <= year <= 2100) and 0 <= month <= 12:

@@ -109,7 +109,7 @@ class AuditExplainsPortfolioDecisions(unittest.TestCase):
         self.assertIn('why it holds this place', ac.TASK)
         self.assertIn('The value of an asset alone is not competitive relevance', ac.TASK)
         self.assertIn('the selected matter was preferred', ac.TASK)
-        self.assertIn('names every excluded matter', ac.TASK)
+        self.assertIn('one required\nslot per excluded matter', ac.TASK)  # v1.0.137: each with its situation and its question
 
     def test_one_ceiling_everywhere(self):
         from core.review_graph import AUDIT_WORD_LIMIT
